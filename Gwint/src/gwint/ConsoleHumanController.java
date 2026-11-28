@@ -4,6 +4,7 @@ import gwint.engine.Ability;
 import gwint.engine.BattleRow;
 import gwint.engine.CardView;
 import gwint.engine.RowModifiers;
+import gwint.profile.PlayerSession;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,11 +16,18 @@ public final class ConsoleHumanController implements PlayerController {
 
     private final Scanner scanner;
     private final PrintStream out;
+    private final PlayerSession session;
     private Karta.Faction faction;
+    private DeckList lastDeck;
 
     public ConsoleHumanController(Scanner scanner, PrintStream out) {
+        this(scanner, out, null);
+    }
+
+    public ConsoleHumanController(Scanner scanner, PrintStream out, PlayerSession session) {
         this.scanner = Objects.requireNonNull(scanner, "scanner");
         this.out = Objects.requireNonNull(out, "out");
+        this.session = session;
     }
 
     @Override
@@ -30,11 +38,17 @@ public final class ConsoleHumanController implements PlayerController {
     @Override
     public Karta.Faction chooseFaction(CardCatalog catalog) {
         List<Karta.Faction> factions = catalog.playableFactions();
-        out.println("\nChoose a faction:");
+        out.println("\nChoose a faction:"
+                + (session == null ? "" : " (profile: " + session.profileName() + ")"));
         for (int i = 0; i < factions.size(); i++) {
             out.println("  " + (i + 1) + ". " + factions.get(i));
         }
-        int choice = readNumber("Faction number: ", 1, factions.size());
+        Karta.Faction remembered = session == null ? null : session.defaultFaction();
+        int defaultChoice = remembered == null ? 0 : factions.indexOf(remembered) + 1;
+        String prompt = defaultChoice > 0
+                ? "Faction number [Enter = " + remembered + "]: " : "Faction number: ";
+        int choice = readNumberWithDefault(prompt, 1, factions.size(),
+                defaultChoice > 0 ? defaultChoice : null);
         faction = factions.get(choice - 1);
         return faction;
     }
@@ -42,7 +56,14 @@ public final class ConsoleHumanController implements PlayerController {
     @Override
     public DeckList buildDeck(CardCatalog catalog, Karta.Faction chosenFaction) {
         faction = chosenFaction;
-        DeckList deck = new DeckList(catalog, faction);
+        DeckList deck = rememberedDeck(catalog, faction);
+        if (deck == null) {
+            deck = new DeckList(catalog, faction);
+        } else {
+            out.println("Loaded saved deck: " + deck.size() + " cards ("
+                    + deck.nonSpecialCount() + " units, "
+                    + deck.specialCount() + " specials).");
+        }
         out.println("\n--- Deck building ---");
         out.println("Need at least " + GameRules.MIN_NON_SPECIAL_CARDS
                 + " non-special cards and at most " + GameRules.MAX_SPECIAL_CARDS + " special cards.");
@@ -50,7 +71,8 @@ public final class ConsoleHumanController implements PlayerController {
         while (true) {
             String line = prompt("deck> ");
             if (line == null) {
-                return deck.isValid() ? deck : DeckList.randomDeck(catalog, faction, new java.util.Random());
+                return finishDeck(deck.isValid()
+                        ? deck : DeckList.randomDeck(catalog, faction, new java.util.Random()));
             }
             if (line.isEmpty()) {
                 continue;
@@ -62,16 +84,29 @@ public final class ConsoleHumanController implements PlayerController {
                 case "show" -> printDeck(deck);
                 case "add" -> addCard(catalog, deck, parts);
                 case "remove" -> removeCard(catalog, deck, parts);
+                case "clear" -> {
+                    deck = new DeckList(catalog, faction);
+                    out.println("Deck cleared.");
+                }
+                case "default" -> {
+                    DeckList restored = rememberedDeck(catalog, faction);
+                    if (restored == null) {
+                        out.println("No valid saved deck for this faction.");
+                    } else {
+                        deck = restored;
+                        out.println("Restored saved deck.");
+                    }
+                }
                 case "auto" -> {
                     DeckList generated = DeckList.randomDeck(catalog, faction, new java.util.Random());
                     out.println("Generated deck: " + generated.size() + " cards ("
                             + generated.nonSpecialCount() + " units, "
                             + generated.specialCount() + " specials).");
-                    return generated;
+                    return finishDeck(generated);
                 }
                 case "done" -> {
                     if (deck.isValid()) {
-                        return deck;
+                        return finishDeck(deck);
                     }
                     out.println("Deck is not legal yet:");
                     for (String error : deck.validationErrors()) {
@@ -93,8 +128,49 @@ public final class ConsoleHumanController implements PlayerController {
         for (int i = 0; i < options.size(); i++) {
             out.println("  " + (i + 1) + ". " + options.get(i));
         }
-        int choice = readNumber("Leader number: ", 1, options.size());
-        return options.get(choice - 1);
+        Leader remembered = session == null ? null : session.defaultLeader();
+        int defaultChoice = 0;
+        if (remembered != null) {
+            for (int i = 0; i < options.size(); i++) {
+                if (options.get(i).getId() == remembered.getId()) {
+                    defaultChoice = i + 1;
+                    break;
+                }
+            }
+        }
+        String prompt = defaultChoice > 0
+                ? "Leader number [Enter = " + remembered.getName() + "]: "
+                : "Leader number: ";
+        int choice = readNumberWithDefault(prompt, 1, options.size(),
+                defaultChoice > 0 ? defaultChoice : null);
+        Leader selected = options.get(choice - 1);
+        if (session != null && lastDeck != null) {
+            session.rememberSetup(chosenFaction, lastDeck, selected);
+        }
+        return selected;
+    }
+
+    private DeckList rememberedDeck(CardCatalog catalog, Karta.Faction chosenFaction) {
+        if (session == null) {
+            return null;
+        }
+        DeckList saved = session.defaultDeck();
+        if (saved == null || saved.faction() != chosenFaction) {
+            return null;
+        }
+        DeckList result = new DeckList(catalog, chosenFaction);
+        for (Karta card : saved.cards()) {
+            result.add(card);
+        }
+        return result;
+    }
+
+    private DeckList finishDeck(DeckList deck) {
+        lastDeck = deck;
+        if (session != null) {
+            session.markSeen(deck.cards());
+        }
+        return deck;
     }
 
     @Override
@@ -363,7 +439,7 @@ public final class ConsoleHumanController implements PlayerController {
 
     private void printHelp() {
         out.println("Commands: add <id> [amount], remove <id> [amount], list [units|specials],"
-                + " show, auto, done");
+                + " show, clear, default, auto, done");
     }
 
     private String prompt(String message) {
@@ -376,18 +452,25 @@ public final class ConsoleHumanController implements PlayerController {
     }
 
     private int readNumber(String message, int min, int max) {
+        return readNumberWithDefault(message, min, max, null);
+    }
+
+    private int readNumberWithDefault(String message, int min, int max, Integer defaultValue) {
         while (true) {
             String line = prompt(message);
             if (line == null) {
-                return min;
+                return defaultValue == null ? min : defaultValue;
+            }
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() && defaultValue != null) {
+                return defaultValue;
             }
             try {
-                int value = Integer.parseInt(line.trim());
+                int value = Integer.parseInt(trimmed);
                 if (value >= min && value <= max) {
                     return value;
                 }
             } catch (NumberFormatException ignored) {
-                // Re-prompt.
             }
             out.println("Enter a number between " + min + " and " + max + ".");
         }
