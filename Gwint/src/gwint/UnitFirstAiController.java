@@ -1,5 +1,6 @@
 package gwint;
 
+import gwint.engine.BattleRow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +39,28 @@ final class UnitFirstAiController implements PlayerController {
     @Override
     public List<CardInstance> chooseMulligan(List<CardInstance> hand) {
         return delegate.chooseMulligan(hand);
+    }
+
+    @Override
+    public BattleRow chooseRow(Match match, Player self, CardInstance card,
+                               List<BattleRow> options) {
+        return delegate.chooseRow(match, self, card, options);
+    }
+
+    @Override
+    public BattleRow chooseSpecialRow(Match match, Player self, CardInstance card,
+                                      List<BattleRow> options) {
+        return delegate.chooseSpecialRow(match, self, card, options);
+    }
+
+    @Override
+    public CardInstance chooseRevival(Match match, Player self, List<CardInstance> options) {
+        return delegate.chooseRevival(match, self, options);
+    }
+
+    @Override
+    public CardInstance chooseDecoyTarget(Match match, Player self, List<CardInstance> options) {
+        return delegate.chooseDecoyTarget(match, self, options);
     }
 
     @Override

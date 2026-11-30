@@ -2,12 +2,14 @@ package gwint;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import gwint.engine.Ability;
 import gwint.engine.BattleRow;
 import gwint.engine.SequentialIds;
+import gwint.engine.WeatherType;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -76,6 +78,46 @@ public class GameSnapshotTest {
                 new CardInstance(frost, new SequentialIds()), match.players()[1].side());
         GameSnapshot afterWeather = GameSnapshot.of(match, "score test");
         assertEquals(1, afterWeather.player().rowScore(Karta.Row.PRZOD));
+    }
+
+    @Test
+    public void capturesWeatherSpecialsDiscardAndStrengthEffects() {
+        CardCatalog catalog = CardCatalog.load();
+        Karta unit = catalog.all().stream()
+                .filter(card -> card.getRow() == Karta.Row.PRZOD && !card.isSpecial()
+                        && !card.isHero() && card.getPower() > 2)
+                .findFirst().orElseThrow();
+        Karta horn = catalog.all().stream()
+                .filter(card -> card.abilities().contains(Ability.COMMANDERS_HORN))
+                .findFirst().orElseThrow();
+        Karta frost = catalog.specials().stream()
+                .filter(card -> card.abilities().contains(Ability.BITING_FROST))
+                .findFirst().orElseThrow();
+        PrintStream out = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+        Match match = new Match(catalog, LeaderCatalog.load(),
+                new ScriptedController("One", Karta.Faction.KROLESTWO_POLNOCY, 3),
+                new ScriptedController("Two", Karta.Faction.POTWORY, 4),
+                new Random(7), out);
+
+        CardInstance placed = new CardInstance(unit, new SequentialIds());
+        match.players()[0].side().placeUnit(placed, BattleRow.MELEE);
+        match.players()[0].side().setSpecial(BattleRow.MELEE,
+                new CardInstance(horn, new SequentialIds()));
+        match.players()[0].side().addToDiscard(new CardInstance(unit, new SequentialIds()));
+        match.engine().state().addWeatherCard(
+                new CardInstance(frost, new SequentialIds()), match.players()[1].side());
+
+        GameSnapshot snapshot = GameSnapshot.of(match, "ability test");
+        assertEquals(1, snapshot.weather().size());
+        assertTrue(snapshot.weatherTypes().contains(WeatherType.BITING_FROST));
+        assertEquals("Two", snapshot.weather().get(0).owner());
+        assertNotNull(snapshot.player().special(Karta.Row.PRZOD));
+        assertEquals(horn, snapshot.player().special(Karta.Row.PRZOD).card());
+        assertEquals(1, snapshot.player().discardCount());
+        assertNotNull(snapshot.player().rowEffects(Karta.Row.PRZOD));
+        assertTrue(snapshot.player().rowEffects(Karta.Row.PRZOD).contains("Horn"));
+        assertEquals(1, snapshot.player().board(Karta.Row.PRZOD).get(0).effectiveStrength());
+        assertTrue(snapshot.player().board(Karta.Row.PRZOD).get(0).breakdown().weatherApplied());
     }
 
     @Test

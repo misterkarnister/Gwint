@@ -1,5 +1,6 @@
 package gwint;
 
+import gwint.engine.BattleRow;
 import java.util.List;
 import java.util.Objects;
 
@@ -11,7 +12,7 @@ final class DelayedAiController implements PlayerController {
 
     DelayedAiController(PlayerController delegate, BoardView view, long delayMillis) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
-        this.view = Objects.requireNonNull(view, "view");
+        this.view = view;
         this.delayMillis = Math.max(0, delayMillis);
     }
 
@@ -41,11 +42,37 @@ final class DelayedAiController implements PlayerController {
     }
 
     @Override
+    public BattleRow chooseRow(Match match, Player self, CardInstance card,
+                               List<BattleRow> options) {
+        return delegate.chooseRow(match, self, card, options);
+    }
+
+    @Override
+    public BattleRow chooseSpecialRow(Match match, Player self, CardInstance card,
+                                      List<BattleRow> options) {
+        return delegate.chooseSpecialRow(match, self, card, options);
+    }
+
+    @Override
+    public CardInstance chooseRevival(Match match, Player self, List<CardInstance> options) {
+        return delegate.chooseRevival(match, self, options);
+    }
+
+    @Override
+    public CardInstance chooseDecoyTarget(Match match, Player self, List<CardInstance> options) {
+        return delegate.chooseDecoyTarget(match, self, options);
+    }
+
+    @Override
     public Actions.Action chooseAction(Match match, Player self) {
-        view.setStatus("Opponent is thinking...");
+        if (view != null) {
+            view.setStatus("Opponent is thinking...");
+        }
         pause(delayMillis);
         Actions.Action action = delegate.chooseAction(match, self);
-        view.setStatus("Opponent: " + describe(action, self));
+        if (view != null) {
+            view.setStatus("Opponent: " + describe(action, self));
+        }
         pause(Math.max(150, delayMillis / 3));
         return action;
     }

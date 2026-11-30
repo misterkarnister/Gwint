@@ -49,6 +49,7 @@ public final class Match {
     private Player turn;
     private boolean finished;
     private String result = "";
+    private String lastActionDescription = "";
 
     public Match(CardCatalog catalog, LeaderCatalog leaders,
                  PlayerController playerOne, PlayerController playerTwo,
@@ -163,7 +164,9 @@ public final class Match {
         if (action instanceof Actions.Play play) {
             List<CardInstance> hand = player.getHand();
             if (play.handIndex < 0 || play.handIndex >= hand.size()) {
-                out.println("Invalid card index - " + player.getName() + " keeps the turn.");
+                lastActionDescription = "Invalid card index - " + player.getName()
+                        + " keeps the turn.";
+                out.println(lastActionDescription);
                 return false;
             }
             CardInstance card = hand.get(play.handIndex);
@@ -171,29 +174,34 @@ public final class Match {
             try {
                 resolve(engine.playFromHand(player.side(), card), player);
             } catch (IllegalPlayException | IllegalArgumentException e) {
-                out.println("Cannot play " + card.card().getName() + ": " + e.getMessage()
-                        + " - " + player.getName() + " keeps the turn.");
+                lastActionDescription = "Cannot play " + card.card().getName() + ": "
+                        + e.getMessage() + " - " + player.getName() + " keeps the turn.";
+                out.println(lastActionDescription);
                 return false;
             }
-            out.println(player.getName() + " plays " + card.card().getName()
-                    + " (" + engine.effectiveStrength(card) + ")" + effects.describe(card));
+            lastActionDescription = player.getName() + " plays " + card.card().getName()
+                    + " (" + engine.effectiveStrength(card) + ")" + effects.describe(card);
+            out.println(lastActionDescription);
             return true;
         }
         if (action instanceof Actions.Pass) {
             player.setPassed(true);
-            out.println(player.getName() + " passes.");
+            lastActionDescription = player.getName() + " passes.";
+            out.println(lastActionDescription);
             return true;
         }
         if (action instanceof Actions.Leader) {
             if (player.useLeader()) {
-                out.println(player.getName() + " uses leader " + player.getLeader().getName()
-                        + " (no effect in power-only rules).");
+                lastActionDescription = player.getName() + " uses leader "
+                        + player.getLeader().getName() + " (no effect in power-only rules).";
             } else {
-                out.println("Leader ability already used.");
+                lastActionDescription = "Leader ability already used.";
             }
+            out.println(lastActionDescription);
             return false;
         }
-        out.println("Unknown action from " + player.getName() + "; passing.");
+        lastActionDescription = "Unknown action from " + player.getName() + "; passing.";
+        out.println(lastActionDescription);
         player.setPassed(true);
         return true;
     }
@@ -264,7 +272,10 @@ public final class Match {
                 sb.append(" [").append(scorch).append(']');
             }
             if (abilities.contains(Ability.MARDROEME) && transformedAny()) {
-                sb.append(" [Berserkers transformed]");
+                sb.append(" [Mardroeme transforms Berserkers into Bears!]");
+            }
+            if (abilities.contains(Ability.COMMANDERS_HORN) && card.row() != null) {
+                sb.append(" [Commander's Horn doubles ").append(UiTheme.rowName(card.row().toKarta())).append(" strength!]");
             }
             if (abilities.contains(Ability.MUSTER) && actorUnits.size() > actorBoard.size() + placed) {
                 sb.append(" [Muster: matching cards summoned]");
@@ -358,8 +369,9 @@ public final class Match {
         out.println("\nRound " + round + " final board (before scoring):");
         renderRoundBreakdown();
         GameEngine.RoundResult scores = engine.finishRound();
-        out.println("\nRound " + round + " scores: " + players[0].getName() + " "
-                + scores.firstScore() + " - " + scores.secondScore() + " " + players[1].getName());
+        lastActionDescription = "Round " + round + " scores: " + players[0].getName() + " "
+                + scores.firstScore() + " - " + scores.secondScore() + " " + players[1].getName();
+        out.println("\n" + lastActionDescription);
 
         Player winner = scores.winnerIndex() == null ? null : players[scores.winnerIndex()];
         if (winner != null) {
@@ -419,6 +431,7 @@ public final class Match {
     private void finish(String message) {
         finished = true;
         result = message;
+        lastActionDescription = message;
         out.println("=== " + message + " ===");
         notifyEvent(MatchListener.Event.MATCH_END);
     }
@@ -522,6 +535,10 @@ public final class Match {
 
     public String result() {
         return result;
+    }
+
+    public String lastActionDescription() {
+        return lastActionDescription;
     }
 
     public Player[] players() {

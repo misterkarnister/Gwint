@@ -182,16 +182,20 @@ final class SetupWizard {
             row.add(card);
         }
 
-        JPanel body = new JPanel(new BorderLayout(12, 12));
+        JPanel body = new JPanel(new BorderLayout(12, 18));
         body.setOpaque(false);
         body.add(header("Choose your faction", "Click a card or use Left/Right arrows, then press Enter."),
                 BorderLayout.NORTH);
-        body.add(scrollPane(row,
+        JPanel center = new JPanel(new BorderLayout());
+        center.setOpaque(false);
+        center.setBorder(BorderFactory.createEmptyBorder(8, 0, 20, 0));
+        center.add(scrollPane(row,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.VERTICAL_SCROLLBAR_NEVER), BorderLayout.CENTER);
+        body.add(center, BorderLayout.CENTER);
         body.add(footer(confirm, quitButton()), BorderLayout.SOUTH);
 
-        JDialog dialog = dialog("Setup 1/4 - Faction", body, new Dimension(1180, 440));
+        JDialog dialog = dialog("Setup 1/4 - Faction", body, new Dimension(1240, 760));
         dialogRef.set(dialog);
         confirm.addActionListener(event -> confirmAction.run());
         installKeys(dialog, row, confirm,
@@ -504,17 +508,21 @@ final class SetupWizard {
             row.add(card);
         }
 
-        JPanel body = new JPanel(new BorderLayout(12, 12));
+        JPanel body = new JPanel(new BorderLayout(12, 18));
         body.setOpaque(false);
         body.add(header("Choose your leader",
                 "Only leaders from leaders.json are shown. Abilities are display-only in this version."),
                 BorderLayout.NORTH);
-        body.add(scrollPane(row,
+        JPanel center = new JPanel(new BorderLayout());
+        center.setOpaque(false);
+        center.setBorder(BorderFactory.createEmptyBorder(8, 0, 20, 0));
+        center.add(scrollPane(row,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.VERTICAL_SCROLLBAR_NEVER), BorderLayout.CENTER);
+        body.add(center, BorderLayout.CENTER);
         body.add(footer(confirm, quitButton()), BorderLayout.SOUTH);
 
-        JDialog dialog = dialog("Setup 3/4 - Leader", body, new Dimension(1080, 600));
+        JDialog dialog = dialog("Setup 3/4 - Leader", body, new Dimension(1240, 760));
         dialogRef.set(dialog);
         confirm.addActionListener(event -> confirmAction.run());
         installKeys(dialog, row, confirm,
@@ -536,8 +544,9 @@ final class SetupWizard {
         status.setForeground(UiTheme.GOLD_LIGHT);
         status.setFont(new Font("SansSerif", Font.BOLD, 15));
 
-        JPanel grid = new JPanel(new GridLayout(2, 5, 16, 16));
+        JPanel grid = new JPanel(new GridLayout(2, 5, 14, 14));
         grid.setOpaque(false);
+        grid.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         List<MulliganCard> cardsUi = new ArrayList<>();
 
         Runnable refresh = () -> {
@@ -591,13 +600,13 @@ final class SetupWizard {
         body.add(top, BorderLayout.NORTH);
         body.add(scrollPane(grid,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED), BorderLayout.CENTER);
+                JScrollPane.VERTICAL_SCROLLBAR_NEVER), BorderLayout.CENTER);
         JPanel south = new JPanel(new BorderLayout(8, 6));
         south.setOpaque(false);
         south.add(footer(confirm, quitButton()), BorderLayout.SOUTH);
         body.add(south, BorderLayout.SOUTH);
 
-        JDialog dialog = dialog("Setup 4/4 - Mulligan", body, new Dimension(1240, 780));
+        JDialog dialog = dialog("Setup 4/4 - Mulligan", body, new Dimension(1240, 820));
         dialog.getRootPane().setDefaultButton(null);
         confirm.addActionListener(event -> {
             List<CardInstance> exchange = new ArrayList<>();
@@ -816,11 +825,12 @@ final class SetupWizard {
             }
         });
         dialogs.add(dialog);
-        JPanel root = new WoodPanel(new BorderLayout(12, 12));
+        JPanel root = new WoodPanel(new BorderLayout(12, 18));
         root.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
         root.add(body, BorderLayout.CENTER);
         dialog.setContentPane(root);
-        UiTheme.fitToScreen(dialog, size);
+        Dimension target = new Dimension(Math.max(size.width, 1160), Math.max(size.height, 690));
+        UiTheme.fitToScreen(dialog, target);
         return dialog;
     }
 
@@ -1181,10 +1191,10 @@ final class SetupWizard {
 
         MulliganCard(CardInstance instance, Runnable onClick) {
             karta = instance.card();
-            card = new CardPanel(karta, false, 170, 255);
+            card = new CardPanel(karta, false, 160, 238);
             setLayout(new BorderLayout());
             add(card, BorderLayout.CENTER);
-            setPreferredSize(new Dimension(170, 255));
+            setPreferredSize(new Dimension(160, 238));
             setOpaque(false);
             addMouseListener(new MouseAdapter() {
                 @Override
