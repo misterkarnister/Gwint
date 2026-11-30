@@ -27,7 +27,8 @@ final class TextureLoader {
     }
 
     static BufferedImage get(String name) {
-        return load(name).image;
+        Loaded loaded = load(name);
+        return loaded.found ? loaded.image : null;
     }
 
     static boolean isAvailable(String name) {

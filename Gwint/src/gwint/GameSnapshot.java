@@ -1,5 +1,6 @@
 package gwint;
 
+import gwint.engine.BattleRow;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -31,12 +32,24 @@ final class GameSnapshot {
 
     static GameSnapshot of(Match match, String status) {
         Player[] players = match.players();
+        Player current = match.currentPlayer();
         int playerLives = Math.max(0, GameRules.ROUNDS_TO_WIN - players[1].getRoundWins());
         int opponentLives = Math.max(0, GameRules.ROUNDS_TO_WIN - players[0].getRoundWins());
-        Side player = Side.of(players[0], match.currentPlayer() == players[0], playerLives);
-        Side opponent = Side.of(players[1], match.currentPlayer() == players[1], opponentLives);
+        Side player = Side.of(players[0], current != null && current == players[0], playerLives,
+                rowScores(match, players[0]));
+        Side opponent = Side.of(players[1], current != null && current == players[1], opponentLives,
+                rowScores(match, players[1]));
         return new GameSnapshot(match.round(), status == null ? "" : status,
                 match.isFinished(), match.result(), player, opponent);
+    }
+
+    private static Map<Karta.Row, Integer> rowScores(Match match, Player player) {
+        Map<Karta.Row, Integer> scores = new EnumMap<>(Karta.Row.class);
+        for (BattleRow row : BattleRow.values()) {
+            scores.put(row.toKarta(), match.engine().rowStrength(match.sideOf(player), row));
+        }
+        scores.putIfAbsent(Karta.Row.OTHER, 0);
+        return Collections.unmodifiableMap(scores);
     }
 
     int round() {
@@ -78,11 +91,12 @@ final class GameSnapshot {
         private final List<CardRef> hand;
         private final List<CardRef> board;
         private final Map<Karta.Row, List<CardRef>> rows;
+        private final Map<Karta.Row, Integer> rowScores;
 
         private Side(String name, boolean active, boolean passed, int roundWins, int lives, int score,
                      int deckCount, String leaderName, String leaderDescription, Karta.Faction faction,
                      List<CardRef> hand, List<CardRef> board,
-                     Map<Karta.Row, List<CardRef>> rows) {
+                     Map<Karta.Row, List<CardRef>> rows, Map<Karta.Row, Integer> rowScores) {
             this.name = name;
             this.active = active;
             this.passed = passed;
@@ -96,9 +110,10 @@ final class GameSnapshot {
             this.hand = hand;
             this.board = board;
             this.rows = rows;
+            this.rowScores = rowScores;
         }
 
-        static Side of(Player player, boolean active, int lives) {
+        static Side of(Player player, boolean active, int lives, Map<Karta.Row, Integer> rowScores) {
             Map<Karta.Row, List<CardRef>> rows = new EnumMap<>(Karta.Row.class);
             for (Karta.Row row : Karta.Row.values()) {
                 rows.put(row, new ArrayList<>());
@@ -123,7 +138,7 @@ final class GameSnapshot {
                     leader == null ? "" : leader.getDescription(),
                     leader == null ? null : leader.getFaction(),
                     immutableList(player.getHand()), Collections.unmodifiableList(allBoard),
-                    Collections.unmodifiableMap(immutableRows));
+                    Collections.unmodifiableMap(immutableRows), rowScores);
         }
 
         String name() {
@@ -179,11 +194,8 @@ final class GameSnapshot {
         }
 
         int rowScore(Karta.Row row) {
-            int sum = 0;
-            for (CardRef ref : rows.get(row)) {
-                sum += ref.card().getPower();
-            }
-            return sum;
+            Integer score = rowScores.get(row);
+            return score == null ? 0 : score;
         }
     }
 

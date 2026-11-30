@@ -63,6 +63,14 @@ final class SetupWizard {
     private final LeaderCatalog leaders;
     private final Random random;
     private final Runnable onQuit;
+    private final List<JDialog> dialogs = new ArrayList<>();
+    private volatile boolean cancelled;
+
+    static final class Cancelled extends RuntimeException {
+        Cancelled() {
+            super("Game setup cancelled");
+        }
+    }
 
     private Karta.Faction faction;
     private DeckList deck;
@@ -102,8 +110,11 @@ final class SetupWizard {
     }
 
     private <T> T onEdt(Supplier<T> task) {
+        checkCancelled();
         if (SwingUtilities.isEventDispatchThread()) {
-            return task.get();
+            T value = task.get();
+            checkCancelled();
+            return value;
         }
         AtomicReference<T> result = new AtomicReference<>();
         try {
@@ -121,7 +132,25 @@ final class SetupWizard {
             }
             throw new IllegalStateException("Failed during game setup", cause);
         }
+        checkCancelled();
         return result.get();
+    }
+
+    private void checkCancelled() {
+        if (cancelled) {
+            throw new Cancelled();
+        }
+    }
+
+    private void requestQuit() {
+        if (cancelled) {
+            return;
+        }
+        cancelled = true;
+        for (JDialog dialog : new ArrayList<>(dialogs)) {
+            dialog.dispose();
+        }
+        onQuit.run();
     }
 
     private Karta.Faction showFactionDialog() {
@@ -763,7 +792,7 @@ final class SetupWizard {
 
     private JButton quitButton() {
         JButton quit = new JButton("QUIT");
-        quit.addActionListener(event -> onQuit.run());
+        quit.addActionListener(event -> requestQuit());
         return quit;
     }
 
@@ -783,9 +812,10 @@ final class SetupWizard {
         dialog.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent event) {
-                onQuit.run();
+                requestQuit();
             }
         });
+        dialogs.add(dialog);
         JPanel root = new WoodPanel(new BorderLayout(12, 12));
         root.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
         root.add(body, BorderLayout.CENTER);

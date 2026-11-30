@@ -77,6 +77,7 @@ final class BoardView extends JFrame {
     private final JPanel content;
 
     private volatile String pendingStatus = "Welcome to Gwent";
+    private volatile String statusOverride;
     private GameSnapshot current;
     private Consumer<Actions.Action> submit;
     private boolean awaitingHuman;
@@ -274,12 +275,11 @@ final class BoardView extends JFrame {
     }
 
     void showSnapshot(GameSnapshot snapshot) {
-        pendingStatus = snapshot.status();
         SwingUtilities.invokeLater(() -> render(snapshot));
     }
 
     void refresh(Match match) {
-        GameSnapshot snapshot = GameSnapshot.of(match, pendingStatus);
+        GameSnapshot snapshot = GameSnapshot.of(match, "");
         SwingUtilities.invokeLater(() -> render(snapshot));
     }
 
@@ -292,6 +292,7 @@ final class BoardView extends JFrame {
                 hoveredHandIndex = -1;
                 rowChoice = false;
                 placement.clear();
+                statusOverride = null;
                 pendingStatus = snapshot.status();
                 content.requestFocusInWindow();
                 render(snapshot);
@@ -321,16 +322,18 @@ final class BoardView extends JFrame {
     }
 
     void setStatus(String text) {
-        pendingStatus = text == null ? "" : text;
-        SwingUtilities.invokeLater(() -> statusLabel.setText(pendingStatus));
+        statusOverride = text == null ? "" : text;
+        pendingStatus = statusOverride;
+        SwingUtilities.invokeLater(() -> statusLabel.setText(statusOverride));
     }
 
     void showResult(String text) {
-        pendingStatus = text;
+        statusOverride = text == null ? "" : text;
+        pendingStatus = statusOverride;
         SwingUtilities.invokeLater(() -> {
             awaitingHuman = false;
             submit = null;
-            statusLabel.setText(text);
+            statusLabel.setText(statusOverride);
             passButton.setEnabled(false);
         });
     }
@@ -359,7 +362,8 @@ final class BoardView extends JFrame {
                 snapshot.opponent().leaderDescription());
         playerLeader.setLeader(snapshot.player().leaderName(), snapshot.player().faction(),
                 snapshot.player().leaderDescription());
-        statusLabel.setText(snapshot.status().isEmpty() ? pendingStatus : snapshot.status());
+        String effectiveStatus = statusOverride != null ? statusOverride : snapshot.status();
+        statusLabel.setText(effectiveStatus.isEmpty() ? pendingStatus : effectiveStatus);
 
         opponentHandPanel.removeAll();
         for (GameSnapshot.CardRef ignored : snapshot.opponent().hand()) {
@@ -407,7 +411,8 @@ final class BoardView extends JFrame {
                     ? side.board(lanes[i].row())
                     : displayed.get(lanes[i].row());
             boolean target = targetRow(i, hand);
-            lanes[i].setCards(cards, target, boardCardW, boardCardH);
+            int score = side.rowScore(lanes[i].row());
+            lanes[i].setCards(cards, target, score, boardCardW, boardCardH);
         }
 
         passButton.setEnabled(awaitingHuman && !snapshot.finished());
@@ -642,13 +647,10 @@ final class BoardView extends JFrame {
             return row;
         }
 
-        private void setCards(List<GameSnapshot.CardRef> cards, boolean target, int cardW, int cardH) {
+        private void setCards(List<GameSnapshot.CardRef> cards, boolean target, int score,
+                              int cardW, int cardH) {
             this.cards = new ArrayList<>(cards);
             this.target = target;
-            int score = 0;
-            for (GameSnapshot.CardRef ref : this.cards) {
-                score += ref.card().getPower();
-            }
             badge.setScore(score);
             cardsPanel.removeAll();
             for (GameSnapshot.CardRef ref : this.cards) {

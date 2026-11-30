@@ -3,11 +3,7 @@ package gwint;
 import gwint.engine.Ability;
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.io.File;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import javax.imageio.ImageIO;
 import javax.swing.*;
 
 
@@ -18,22 +14,8 @@ public class GraphicView {
     // Ile kart w jednym rzedzie okna
     static final int KART_W_RZEDZIE = 5;
 
-    // Szuka grafik wzgledem biezacego katalogu (dziala i z folderu Gwint, i z folderu nadrzednego)
-    private static final String[] KATALOGI = {"assets/images/cards/", "Gwint/assets/images/cards/"};
-    private static final Map<String, BufferedImage> CACHE = new HashMap<>();
-
     private static BufferedImage grafika(String nazwa) {
-        if (CACHE.containsKey(nazwa)) return CACHE.get(nazwa);
-        BufferedImage img = null;
-        for (String dir : KATALOGI) {
-            File f = new File(dir + nazwa);
-            if (f.exists()) {
-                try { img = ImageIO.read(f); } catch (Exception e) { img = null; }
-                break;
-            }
-        }
-        CACHE.put(nazwa, img);
-        return img;
+        return TextureLoader.get(nazwa);
     }
 
     /** Otwiera okno z podanymi kartami. Konsola/gra dziala dalej normalnie. */
@@ -164,41 +146,11 @@ public class GraphicView {
         }
 
         private String skrotUmiejetnosci() {
-            StringBuilder sb = new StringBuilder();
-            for (Ability ability : karta.abilities()) {
-                if (ability == Ability.HERO) continue;
-                sb.append(switch (ability) {
-                    case AGILE -> "Z";
-                    case SPY -> "S";
-                    case MEDIC -> "M";
-                    case TIGHT_BOND -> "B";
-                    case MORALE_BOOST -> "MO";
-                    case COMMANDERS_HORN -> "CH";
-                    case MUSTER -> "G";
-                    case SCORCH_GLOBAL, SCORCH_MELEE, SCORCH_RANGED, SCORCH_SIEGE -> "SC";
-                    case DECOY -> "D";
-                    case BITING_FROST -> "F";
-                    case IMPENETRABLE_FOG -> "MG";
-                    case TORRENTIAL_RAIN -> "R";
-                    case SKELLIGE_STORM -> "ST";
-                    case CLEAR_WEATHER -> "C";
-                    case MARDROEME -> "MA";
-                    case BERSERKER -> "BE";
-                    case SUMMON_AVENGER -> "A";
-                    case HERO -> "";
-                });
-            }
-            return sb.length() == 0 ? "?" : sb.toString();
+            return UiTheme.abilityBadge(karta);
         }
 
-        // BOHATER nie liczy sie jako umiejetnosc - bohatera widac po kole z moca
         private boolean maUmiejetnosc() {
-            for (Ability ability : karta.abilities()) {
-                if (ability != Ability.HERO) {
-                    return true;
-                }
-            }
-            return false;
+            return UiTheme.hasAbilityBadge(karta);
         }
 
         private void rysuj(Graphics2D g, String plik, int x, int y, int w, int h) {

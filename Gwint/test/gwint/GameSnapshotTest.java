@@ -5,6 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import gwint.engine.Ability;
+import gwint.engine.BattleRow;
+import gwint.engine.SequentialIds;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +49,33 @@ public class GameSnapshotTest {
         @Override public Actions.Action chooseAction(Match match, Player self) {
             return self.getHand().isEmpty() ? new Actions.Pass() : new Actions.Play(0);
         }
+    }
+
+    @Test
+    public void rowScoresUseEngineWeather() {
+        CardCatalog catalog = CardCatalog.load();
+        Karta unit = catalog.all().stream()
+                .filter(card -> card.getRow() == Karta.Row.PRZOD && !card.isSpecial()
+                        && !card.isHero() && card.getPower() > 2)
+                .findFirst().orElseThrow();
+        Karta frost = catalog.specials().stream()
+                .filter(card -> card.abilities().contains(Ability.BITING_FROST))
+                .findFirst().orElseThrow();
+        PrintStream out = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+        Match match = new Match(catalog, LeaderCatalog.load(),
+                new ScriptedController("One", Karta.Faction.KROLESTWO_POLNOCY, 3),
+                new ScriptedController("Two", Karta.Faction.POTWORY, 4),
+                new Random(7), out);
+        CardInstance placed = new CardInstance(unit, new SequentialIds());
+        match.players()[0].side().placeUnit(placed, BattleRow.MELEE);
+
+        GameSnapshot beforeWeather = GameSnapshot.of(match, "score test");
+        assertEquals(placed.card().getPower(), beforeWeather.player().rowScore(Karta.Row.PRZOD));
+
+        match.engine().state().addWeatherCard(
+                new CardInstance(frost, new SequentialIds()), match.players()[1].side());
+        GameSnapshot afterWeather = GameSnapshot.of(match, "score test");
+        assertEquals(1, afterWeather.player().rowScore(Karta.Row.PRZOD));
     }
 
     @Test

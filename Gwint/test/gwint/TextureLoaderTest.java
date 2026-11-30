@@ -1,5 +1,6 @@
 package gwint;
 
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -21,6 +22,11 @@ public class TextureLoaderTest {
         for (String file : files) {
             assertTrue("Missing card texture " + file, TextureLoader.isAvailable(file));
         }
+    }
+
+    @Test
+    public void returnsNullForMissingTexture() {
+        assertNull(TextureLoader.get("definitely_missing_texture.png"));
     }
 
     @Test

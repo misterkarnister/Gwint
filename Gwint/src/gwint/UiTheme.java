@@ -1,5 +1,6 @@
 package gwint;
 
+import gwint.engine.Ability;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -73,6 +74,45 @@ final class UiTheme {
             case KROLENSTWO_NILFGARDU -> "Spies and calculated control. Turns information into overwhelming advantage.";
             case NEUTRAL -> "No faction bonus.";
         };
+    }
+
+    static String abilityBadge(Karta karta) {
+        StringBuilder badge = new StringBuilder();
+        for (Ability ability : karta.abilities()) {
+            if (ability == Ability.HERO) {
+                continue;
+            }
+            badge.append(switch (ability) {
+                case AGILE -> "Z";
+                case SPY -> "S";
+                case MEDIC -> "M";
+                case TIGHT_BOND -> "B";
+                case MORALE_BOOST -> "MO";
+                case COMMANDERS_HORN -> "CH";
+                case MUSTER -> "G";
+                case SCORCH_GLOBAL, SCORCH_MELEE, SCORCH_RANGED, SCORCH_SIEGE -> "SC";
+                case DECOY -> "D";
+                case BITING_FROST -> "F";
+                case IMPENETRABLE_FOG -> "MG";
+                case TORRENTIAL_RAIN -> "R";
+                case SKELLIGE_STORM -> "ST";
+                case CLEAR_WEATHER -> "C";
+                case MARDROEME -> "MA";
+                case BERSERKER -> "BE";
+                case SUMMON_AVENGER -> "A";
+                case HERO -> "";
+            });
+        }
+        return badge.length() == 0 ? "?" : badge.toString();
+    }
+
+    static boolean hasAbilityBadge(Karta karta) {
+        for (Ability ability : karta.abilities()) {
+            if (ability != Ability.HERO) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static Color typeColor(Karta.Type type) {
