@@ -17,9 +17,12 @@ import gwint.engine.RowPurpose;
 import gwint.engine.SequentialIds;
 import gwint.engine.SideState;
 import gwint.engine.StrengthBreakdown;
+import gwint.engine.StrengthCalculator;
 import gwint.engine.WeatherType;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -37,6 +40,7 @@ public final class Match {
     private final Random random;
     private final PrintStream out;
     private final Player[] players;
+    private final MatchListener listener;
     private final InstanceIdSource ids;
     private final GameState state;
     private final GameEngine engine;
@@ -45,14 +49,22 @@ public final class Match {
     private Player turn;
     private boolean finished;
     private String result = "";
+    private String lastActionDescription = "";
 
     public Match(CardCatalog catalog, LeaderCatalog leaders,
                  PlayerController playerOne, PlayerController playerTwo,
                  Random random, PrintStream out) {
+        this(catalog, leaders, playerOne, playerTwo, random, out, null);
+    }
+
+    public Match(CardCatalog catalog, LeaderCatalog leaders,
+                 PlayerController playerOne, PlayerController playerTwo,
+                 Random random, PrintStream out, MatchListener listener) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.leaders = Objects.requireNonNull(leaders, "leaders");
         this.random = Objects.requireNonNull(random, "random");
         this.out = Objects.requireNonNull(out, "out");
+        this.listener = listener;
         this.ids = new SequentialIds();
         this.players = new Player[]{
             new Player(playerOne.name(), playerOne, ids),
@@ -122,6 +134,10 @@ public final class Match {
     private void playRound() {
         out.println("\n--- Round " + round + " of " + GameRules.MAX_ROUNDS + " ---");
         while (!finished) {
+            if (bothPassed()) {
+                endRound();
+                return;
+            }
             render();
             if (turn.isPassed()) {
                 out.println(turn.getName() + " has already passed, skipping turn.");
@@ -130,6 +146,7 @@ public final class Match {
             }
             Actions.Action action = turn.getController().chooseAction(this, turn);
             boolean consumesTurn = apply(action, turn);
+            notifyEvent(MatchListener.Event.ACTION);
             if (finished) {
                 return;
             }
@@ -147,92 +164,175 @@ public final class Match {
         if (action instanceof Actions.Play play) {
             List<CardInstance> hand = player.getHand();
             if (play.handIndex < 0 || play.handIndex >= hand.size()) {
-                out.println("Invalid card index - " + player.getName() + " passes instead.");
-                player.setPassed(true);
-                return true;
+                lastActionDescription = "Invalid card index - " + player.getName()
+                        + " keeps the turn.";
+                out.println(lastActionDescription);
+                return false;
             }
             CardInstance card = hand.get(play.handIndex);
+            PlayEffects effects = new PlayEffects(player);
             try {
                 resolve(engine.playFromHand(player.side(), card), player);
             } catch (IllegalPlayException | IllegalArgumentException e) {
-                out.println("Cannot play " + card.card().getName() + ": " + e.getMessage()
-                        + " - " + player.getName() + " passes instead.");
-                player.setPassed(true);
-                return true;
+                lastActionDescription = "Cannot play " + card.card().getName() + ": "
+                        + e.getMessage() + " - " + player.getName() + " keeps the turn.";
+                out.println(lastActionDescription);
+                return false;
             }
-            out.println(player.getName() + " plays " + card.card().getName()
-                    + " (" + engine.effectiveStrength(card) + ")" + describePlayEffect(card));
+            lastActionDescription = player.getName() + " plays " + card.card().getName()
+                    + " (" + engine.effectiveStrength(card) + ")" + effects.describe(card);
+            out.println(lastActionDescription);
             return true;
         }
         if (action instanceof Actions.Pass) {
             player.setPassed(true);
-            out.println(player.getName() + " passes.");
+            lastActionDescription = player.getName() + " passes.";
+            out.println(lastActionDescription);
             return true;
         }
         if (action instanceof Actions.Leader) {
             if (player.useLeader()) {
-                out.println(player.getName() + " uses leader " + player.getLeader().getName()
-                        + " (no effect in power-only rules).");
+                lastActionDescription = player.getName() + " uses leader "
+                        + player.getLeader().getName() + " (no effect in power-only rules).";
             } else {
-                out.println("Leader ability already used.");
+                lastActionDescription = "Leader ability already used.";
             }
+            out.println(lastActionDescription);
             return false;
         }
-        out.println("Unknown action from " + player.getName() + "; passing.");
+        lastActionDescription = "Unknown action from " + player.getName() + "; passing.";
+        out.println(lastActionDescription);
         player.setPassed(true);
         return true;
     }
 
-    /** Adds immediate feedback for effects that changed the board on this play. */
-    private String describePlayEffect(CardInstance card) {
-        StringBuilder sb = new StringBuilder();
-        Set<Ability> abilities = card.definition().abilities();
+    private final class PlayEffects {
 
-        if (abilities.contains(Ability.SPY)) {
-            sb.append(" [Spy: +2 cards, placed on opponent board]");
-        }
-        if (abilities.contains(Ability.CLEAR_WEATHER)) {
-            sb.append(" [weather cleared]");
-        }
-        for (Ability ability : abilities) {
-            for (WeatherType type : WeatherType.forAbility(ability)) {
-                sb.append(" [").append(type.displayName()).append(']');
-            }
-        }
-        if (abilities.contains(Ability.SCORCH_GLOBAL)) {
-            sb.append(" [Scorch: strongest non-hero units destroyed]");
-        }
-        if (abilities.contains(Ability.SCORCH_MELEE)) {
-            sb.append(" [Scorch: strongest enemy Melee unit destroyed]");
-        }
-        if (abilities.contains(Ability.SCORCH_RANGED)) {
-            sb.append(" [Scorch: strongest enemy Ranged unit destroyed]");
-        }
-        if (abilities.contains(Ability.SCORCH_SIEGE)) {
-            sb.append(" [Scorch: strongest enemy Siege unit destroyed]");
-        }
-        if (abilities.contains(Ability.MARDROEME)) {
-            sb.append(" [Berserkers transformed]");
-        }
-        if (abilities.contains(Ability.MUSTER)) {
-            sb.append(" [Muster: matching cards summoned]");
-        }
-        if (abilities.contains(Ability.MEDIC)) {
-            sb.append(" [Medic: unit revived]");
-        }
-        if (abilities.contains(Ability.DECOY)) {
-            sb.append(" [Decoy: unit returned to hand]");
+        private final SideState actor;
+        private final SideState opponent;
+        private final Set<Integer> actorBoard;
+        private final Set<Integer> opponentBoard;
+        private final int actorHand;
+        private final int actorDiscard;
+        private final int totalDiscard;
+        private final Set<WeatherType> weather;
+        private final Set<Integer> transformed;
+
+        private PlayEffects(Player player) {
+            actor = player.side();
+            opponent = other(player).side();
+            actorBoard = uids(actor.allUnits());
+            opponentBoard = uids(opponent.allUnits());
+            actorHand = actor.hand().size();
+            actorDiscard = actor.discard().size();
+            totalDiscard = actorDiscard + opponent.discard().size();
+            weather = EnumSet.noneOf(WeatherType.class);
+            weather.addAll(state.weather());
+            transformed = transformedUids();
         }
 
-        BattleRow row = card.row();
-        SideState owner = row == null ? null : engine.state().ownerOf(card);
-        if (owner != null) {
-            RowModifiers modifiers = engine.rowModifiers(owner, row);
-            if (modifiers.hasEffects()) {
-                sb.append(" | ").append(row).append(": ").append(modifiers.describe());
+        private String describe(CardInstance card) {
+            StringBuilder sb = new StringBuilder();
+            Set<Ability> abilities = card.definition().abilities();
+            List<CardInstance> actorUnits = actor.allUnits();
+            List<CardInstance> opponentUnits = opponent.allUnits();
+            int placed = StrengthCalculator.isUnitLike(card) ? 1 : 0;
+            int boardLoss = actorBoard.size() + opponentBoard.size() + placed
+                    - actorUnits.size() - opponentUnits.size();
+            int spentCardDiscard = placed == 0 ? 1 : 0;
+            int destroyed = Math.max(boardLoss,
+                    actor.discard().size() + opponent.discard().size() - totalDiscard - spentCardDiscard);
+
+            if (abilities.contains(Ability.SPY) && actor.hand().size() > actorHand
+                    && uids(opponentUnits).contains(card.uid())) {
+                sb.append(" [Spy: drew cards, placed on opponent board]");
             }
+            if (abilities.contains(Ability.CLEAR_WEATHER) && !weather.isEmpty()
+                    && state.weather().isEmpty()) {
+                sb.append(" [weather cleared]");
+            }
+            for (Ability ability : abilities) {
+                for (WeatherType type : WeatherType.forAbility(ability)) {
+                    if (state.weather().contains(type) && !weather.contains(type)) {
+                        sb.append(" [").append(type.displayName()).append(']');
+                    }
+                }
+            }
+            String scorch = null;
+            if (abilities.contains(Ability.SCORCH_GLOBAL)) {
+                scorch = "Scorch: strongest non-hero units destroyed";
+            } else if (abilities.contains(Ability.SCORCH_MELEE)) {
+                scorch = "Scorch: strongest enemy Melee unit destroyed";
+            } else if (abilities.contains(Ability.SCORCH_RANGED)) {
+                scorch = "Scorch: strongest enemy Ranged unit destroyed";
+            } else if (abilities.contains(Ability.SCORCH_SIEGE)) {
+                scorch = "Scorch: strongest enemy Siege unit destroyed";
+            }
+            if (scorch != null && destroyed > 0) {
+                sb.append(" [").append(scorch).append(']');
+            }
+            if (abilities.contains(Ability.MARDROEME) && transformedAny()) {
+                sb.append(" [Mardroeme transforms Berserkers into Bears!]");
+            }
+            if (abilities.contains(Ability.COMMANDERS_HORN) && card.row() != null) {
+                sb.append(" [Commander's Horn doubles ").append(UiTheme.rowName(card.row().toKarta())).append(" strength!]");
+            }
+            if (abilities.contains(Ability.MUSTER) && actorUnits.size() > actorBoard.size() + placed) {
+                sb.append(" [Muster: matching cards summoned]");
+            }
+            if (abilities.contains(Ability.MEDIC) && actor.discard().size() < actorDiscard) {
+                sb.append(" [Medic: unit revived]");
+            }
+            if (abilities.contains(Ability.DECOY) && containsAny(actorBoard, actor.hand())) {
+                sb.append(" [Decoy: unit returned to hand]");
+            }
+
+            BattleRow row = card.row();
+            SideState owner = row == null ? null : state.ownerOf(card);
+            if (owner != null) {
+                RowModifiers modifiers = engine.rowModifiers(owner, row);
+                if (modifiers.hasEffects()) {
+                    sb.append(" | ").append(row).append(": ").append(modifiers.describe());
+                }
+            }
+            return sb.toString();
         }
-        return sb.toString();
+
+        private boolean transformedAny() {
+            for (int uid : transformedUids()) {
+                if (!transformed.contains(uid)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private Set<Integer> transformedUids() {
+            Set<Integer> result = new HashSet<>();
+            for (CardInstance unit : actor.allUnits()) {
+                if (unit.isTransformed()) {
+                    result.add(unit.uid());
+                }
+            }
+            return result;
+        }
+
+        private static Set<Integer> uids(List<CardInstance> cards) {
+            Set<Integer> result = new HashSet<>();
+            for (CardInstance card : cards) {
+                result.add(card.uid());
+            }
+            return result;
+        }
+
+        private static boolean containsAny(Set<Integer> candidateUids, List<CardInstance> cards) {
+            for (CardInstance card : cards) {
+                if (candidateUids.contains(card.uid())) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /** Drives every outstanding target prompt to completion. */
@@ -269,8 +369,9 @@ public final class Match {
         out.println("\nRound " + round + " final board (before scoring):");
         renderRoundBreakdown();
         GameEngine.RoundResult scores = engine.finishRound();
-        out.println("\nRound " + round + " scores: " + players[0].getName() + " "
-                + scores.firstScore() + " - " + scores.secondScore() + " " + players[1].getName());
+        lastActionDescription = "Round " + round + " scores: " + players[0].getName() + " "
+                + scores.firstScore() + " - " + scores.secondScore() + " " + players[1].getName();
+        out.println("\n" + lastActionDescription);
 
         Player winner = scores.winnerIndex() == null ? null : players[scores.winnerIndex()];
         if (winner != null) {
@@ -283,6 +384,7 @@ public final class Match {
         for (Player p : players) {
             p.setPassed(false);
         }
+        notifyEvent(MatchListener.Event.ROUND_END);
 
         if (players[0].getRoundWins() >= GameRules.ROUNDS_TO_WIN
                 || players[1].getRoundWins() >= GameRules.ROUNDS_TO_WIN) {
@@ -329,7 +431,15 @@ public final class Match {
     private void finish(String message) {
         finished = true;
         result = message;
+        lastActionDescription = message;
         out.println("=== " + message + " ===");
+        notifyEvent(MatchListener.Event.MATCH_END);
+    }
+
+    private void notifyEvent(MatchListener.Event event) {
+        if (listener != null) {
+            listener.onStateChanged(this, event);
+        }
     }
 
     private void render() {
@@ -425,6 +535,10 @@ public final class Match {
 
     public String result() {
         return result;
+    }
+
+    public String lastActionDescription() {
+        return lastActionDescription;
     }
 
     public Player[] players() {

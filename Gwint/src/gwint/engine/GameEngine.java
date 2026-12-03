@@ -226,17 +226,47 @@ public final class GameEngine {
 
         @Override
         public StepResult execute(GameState state, PlayContext context) {
+            CardView def = task.card.definition();
+            validatePlacement(def);
             if (task.origin == PlayOrigin.HAND && !task.actor.removeFromHand(task.card)) {
                 throw new IllegalPlayException("Card is no longer in hand: " + task.card);
             }
 
-            CardView def = task.card.definition();
             if (def.cardKind() == CardKind.SPECIAL) {
                 placeSpecial(state, def);
             } else {
                 placeUnit(state);
             }
             return StepResult.CONTINUE;
+        }
+
+        private void validatePlacement(CardView def) {
+            if (def.cardKind() == CardKind.SPECIAL) {
+                if (task.has(Ability.DECOY)) {
+                    CardInstance target = task.cardChoice;
+                    if (target == null || target.row() == null) {
+                        throw new IllegalPlayException("Decoy has no target");
+                    }
+                    if (task.actor.findUnit(target.uid()) == null) {
+                        throw new IllegalPlayException("Decoy target is no longer on the board");
+                    }
+                    return;
+                }
+                if (task.has(Ability.COMMANDERS_HORN) || task.has(Ability.MARDROEME)) {
+                    BattleRow row = task.rowChoice;
+                    if (row == null) {
+                        throw new IllegalPlayException("No row selected for special card");
+                    }
+                    if (task.actor.special(row) != null) {
+                        throw new IllegalPlayException("Special slot is already occupied: " + row);
+                    }
+                }
+                return;
+            }
+            BattleRow row = task.rowChoice != null ? task.rowChoice : def.preferredRow();
+            if (row == null) {
+                throw new IllegalPlayException(def.name() + " has no row");
+            }
         }
 
         private void placeSpecial(GameState state, CardView def) {

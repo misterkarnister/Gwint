@@ -17,8 +17,8 @@ then play cards turn by turn until one player wins two rounds.
   the match; if nobody reaches two wins after three rounds, the player with
   more round wins wins, or the match is a draw.
 
-Card abilities, weather and special-card effects are intentionally not
-implemented yet — power sums only.
+Card abilities, weather and special-card effects are implemented by the rules
+engine. Leader abilities are recorded but remain inert.
 
 ## Build and run
 
@@ -29,17 +29,23 @@ From the project directory:
 
 ```
 cd Gwint
-/home/temper/netbeans/extide/ant/bin/ant jar
+ant jar
 java -jar dist/Gwint.jar
 ```
 
-Or let NetBeans open `Gwint/` and use Run / Clean and Build.
+Or let NetBeans open `Gwint/` and use Run / Clean and Build. If `ant` is not on
+`PATH`, use the Ant bundled with NetBeans.
 
 Optional arguments:
 
 ```
-java -jar dist/Gwint.jar --seed 42        # reproducible random AI
-java -jar dist/Gwint.jar --preview        # open the Swing card preview at the end
+java -jar dist/Gwint.jar --seed 42                  # reproducible random AI
+java -jar dist/Gwint.jar --preview                  # open the Swing card preview at the end
+java -jar dist/Gwint.jar --gui                      # play on the Swing board
+java -jar dist/Gwint.jar --cli                      # play in the console (default)
+java -jar dist/Gwint.jar --profile Tester           # use or create a named profile
+java -jar dist/Gwint.jar --profiles-dir ./profiles  # choose profile storage
+java -jar dist/Gwint.jar --help                     # show all options
 ```
 
 ## Console commands
@@ -63,7 +69,7 @@ During a round:
 
 ```
 cd Gwint
-/home/temper/netbeans/extide/ant/bin/ant test
+ant test
 ```
 
 JUnit 4 and Hamcrest jars are in `Gwint/lib`.
@@ -76,7 +82,7 @@ JUnit 4 and Hamcrest jars are in `Gwint/lib`.
 - `src/gwint/Match.java`, `GameRules.java`, `Actions.java` — game engine
 - `src/gwint/PlayerController.java`, `ConsoleHumanController.java`,
   `RandomAiController.java` — controllers
-- `src/gwint/Gwint.java` — console entry point
-- `src/gwint/GraphicView.java` — Swing card preview (not used for gameplay yet)
+- `src/gwint/Gwint.java` — CLI/Swing entry point
+- `src/gwint/GraphicView.java` — Swing card preview
 - `assets/data/leaders.json` — leader definitions
 - `test/gwint/` — JUnit tests

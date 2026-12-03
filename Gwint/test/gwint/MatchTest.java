@@ -14,7 +14,7 @@ import org.junit.Test;
 
 public class MatchTest {
 
-    private enum Mode { PASS, PLAY }
+    private enum Mode { PASS, PLAY, INVALID_ONCE }
 
     private static final class ScriptedController implements PlayerController {
         private final String name;
@@ -22,6 +22,7 @@ public class MatchTest {
         private final Mode mode;
         private final int seed;
         private final boolean exchangeAll;
+        private boolean invalidIssued;
 
         ScriptedController(String name, Karta.Faction faction, Mode mode, int seed) {
             this(name, faction, mode, seed, false);
@@ -52,7 +53,11 @@ public class MatchTest {
         }
 
         @Override public Actions.Action chooseAction(Match match, Player self) {
-            if (mode == Mode.PASS || self.getHand().isEmpty()) {
+            if (mode == Mode.INVALID_ONCE && !invalidIssued) {
+                invalidIssued = true;
+                return new Actions.Play(-1);
+            }
+            if (mode == Mode.PASS || mode == Mode.INVALID_ONCE || self.getHand().isEmpty()) {
                 return new Actions.Pass();
             }
             int best = 0;
@@ -85,6 +90,24 @@ public class MatchTest {
         assertTrue(match.isFinished());
         assertEquals(3, match.round());
         assertTrue(match.result(), match.result().contains("draw"));
+        assertEquals(0, match.players()[0].getRoundWins());
+        assertEquals(0, match.players()[1].getRoundWins());
+    }
+
+    @Test
+    public void invalidPlayKeepsTurnAndDoesNotPassPlayer() {
+        ByteArrayOutputStream log = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(log, true, StandardCharsets.UTF_8);
+        Match match = match(
+                new ScriptedController("Anna", Karta.Faction.POTWORY, Mode.INVALID_ONCE, 1),
+                new ScriptedController("Boris", Karta.Faction.SCOIATEL, Mode.PASS, 2), out);
+
+        match.play();
+
+        String output = log.toString(StandardCharsets.UTF_8);
+        assertTrue(match.isFinished());
+        assertTrue(output, output.contains("Invalid card index - Anna keeps the turn."));
+        assertFalse(output, output.contains("passes instead."));
     }
 
     @Test
@@ -100,6 +123,38 @@ public class MatchTest {
         assertTrue(match.isFinished());
         assertTrue(match.result(), match.result().startsWith("Anna"));
         assertFalse(match.result().contains("draw"));
+        assertEquals(1, match.players()[0].getRoundWins());
+        assertEquals(0, match.players()[1].getRoundWins());
+    }
+
+    @Test
+    public void roundWinDoesNotAffectOtherPlayer() {
+        Player winner = new Player("Winner", new ScriptedController("Winner",
+                Karta.Faction.POTWORY, Mode.PASS, 9));
+        Player loser = new Player("Loser", new ScriptedController("Loser",
+                Karta.Faction.SCOIATEL, Mode.PASS, 10));
+
+        winner.addRoundWin();
+
+        assertEquals(1, winner.getRoundWins());
+        assertEquals(0, loser.getRoundWins());
+    }
+
+    @Test
+    public void listenerReceivesLifecycleEvents() {
+        ByteArrayOutputStream log = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(log, true, StandardCharsets.UTF_8);
+        List<MatchListener.Event> events = new ArrayList<>();
+        Match match = new Match(CardCatalog.load(), LeaderCatalog.load(),
+                new ScriptedController("Anna", Karta.Faction.POTWORY, Mode.PASS, 11),
+                new ScriptedController("Boris", Karta.Faction.SCOIATEL, Mode.PASS, 12),
+                new Random(7), out, (current, event) -> events.add(event));
+
+        match.play();
+
+        assertTrue(events.contains(MatchListener.Event.ACTION));
+        assertTrue(events.contains(MatchListener.Event.ROUND_END));
+        assertTrue(events.contains(MatchListener.Event.MATCH_END));
     }
 
     @Test

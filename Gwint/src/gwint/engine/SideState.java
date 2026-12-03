@@ -110,6 +110,7 @@ public final class SideState {
     public boolean removeUnit(CardInstance card) {
         for (BattleRow row : BattleRow.values()) {
             if (removeByIdentity(units.get(row), card)) {
+                card.setRow(null);
                 return true;
             }
         }
@@ -140,14 +141,23 @@ public final class SideState {
 
     /** Clears board state without moving cards; used only by legacy compatibility paths. */
     public void clearBoard() {
+        for (CardInstance unit : allUnits()) {
+            unit.setRow(null);
+        }
         for (BattleRow row : BattleRow.values()) {
             units.get(row).clear();
-            specials.remove(row);
+            CardInstance special = specials.remove(row);
+            if (special != null) {
+                special.setRow(null);
+            }
         }
     }
 
     public List<CardInstance> takeUnitsForCleanup() {
         List<CardInstance> all = allUnits();
+        for (CardInstance unit : all) {
+            unit.setRow(null);
+        }
         for (BattleRow row : BattleRow.values()) {
             units.get(row).clear();
         }
@@ -159,6 +169,7 @@ public final class SideState {
         for (BattleRow row : BattleRow.values()) {
             CardInstance special = specials.remove(row);
             if (special != null) {
+                special.setRow(null);
                 all.add(special);
             }
         }
