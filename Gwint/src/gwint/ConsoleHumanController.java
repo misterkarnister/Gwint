@@ -5,6 +5,7 @@ import gwint.engine.BattleRow;
 import gwint.engine.CardView;
 import gwint.engine.RowModifiers;
 import gwint.profile.PlayerSession;
+import gwint.story.CompendiumService;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,17 +18,23 @@ public final class ConsoleHumanController implements PlayerController {
     private final Scanner scanner;
     private final PrintStream out;
     private final PlayerSession session;
+    private final CompendiumService compendium;
     private Karta.Faction faction;
     private DeckList lastDeck;
 
     public ConsoleHumanController(Scanner scanner, PrintStream out) {
-        this(scanner, out, null);
+        this(scanner, out, null, null);
     }
 
     public ConsoleHumanController(Scanner scanner, PrintStream out, PlayerSession session) {
+        this(scanner, out, session, null);
+    }
+
+    public ConsoleHumanController(Scanner scanner, PrintStream out, PlayerSession session, CompendiumService compendium) {
         this.scanner = Objects.requireNonNull(scanner, "scanner");
         this.out = Objects.requireNonNull(out, "out");
         this.session = session;
+        this.compendium = compendium;
     }
 
     @Override
@@ -120,11 +127,13 @@ public final class ConsoleHumanController implements PlayerController {
 
     @Override
     public Leader chooseLeader(LeaderCatalog leaders, Karta.Faction chosenFaction) {
-        List<Leader> options = leaders.forFaction(chosenFaction);
+        List<Leader> options = compendium == null
+                ? leaders.forFaction(chosenFaction)
+                : compendium.unlockedLeadersForFaction(chosenFaction);
         if (options.isEmpty()) {
             throw new IllegalStateException("No leaders for faction " + chosenFaction);
         }
-        out.println("\nChoose a leader:");
+        out.println("\nChoose a leader" + (compendium == null ? "" : " (Compendium unlocked)") + ":");
         for (int i = 0; i < options.size(); i++) {
             out.println("  " + (i + 1) + ". " + options.get(i));
         }
@@ -160,9 +169,12 @@ public final class ConsoleHumanController implements PlayerController {
         }
         DeckList result = new DeckList(catalog, chosenFaction);
         for (Karta card : saved.cards()) {
+            if (compendium != null && !compendium.isCardUnlocked(card.getId())) {
+                continue;
+            }
             result.add(card);
         }
-        return result;
+        return result.isValid() ? result : (result.size() == 0 ? null : result);
     }
 
     private DeckList finishDeck(DeckList deck) {
@@ -338,6 +350,10 @@ public final class ConsoleHumanController implements PlayerController {
         if (card == null) {
             return;
         }
+        if (compendium != null && !compendium.isCardUnlocked(card.getId())) {
+            out.println(card.getName() + " is not unlocked in your Compendium (Quick Play is restricted).");
+            return;
+        }
         if (!deck.allowed(card)) {
             out.println(card.getName() + " belongs to another faction.");
             return;
@@ -395,21 +411,30 @@ public final class ConsoleHumanController implements PlayerController {
     }
 
     private void listCards(CardCatalog catalog, String filter) {
-        out.println("Cards available to " + faction + " (filter: " + filter + "):");
-        for (Karta k : catalog.allowedFor(faction)) {
-            boolean skip = switch (filter.toLowerCase()) {
-                case "units", "unit" -> k.isSpecial();
-                case "specials", "special" -> !k.isSpecial();
-                default -> false;
-            };
-            if (skip) {
+        out.println();
+        for (Karta card : catalog.allowedFor(faction)) {
+            if (compendium != null && !compendium.isCardUnlocked(card.getId())) {
                 continue;
             }
-            out.println("  " + k.getId() + ". " + k.getName()
-                    + (k.isHero() ? " [HERO]" : "")
-                    + " | power " + k.getPower() + " | " + k.getType()
-                    + " | " + k.getRow() + " | copies " + k.getCount()
-                    + " | Abilities: " + abilityList(k));
+            boolean include = switch (filter.toLowerCase()) {
+                case "all" -> true;
+                case "special", "specials" -> card.getType() == Karta.Type.SPECIAL;
+                case "units", "unit" -> card.getType() != Karta.Type.SPECIAL;
+                default -> {
+                    out.println("Unknown filter '" + filter + "'. Use: list [all|units|specials]");
+                    yield false;
+                }
+            };
+            if (!include) {
+                continue;
+            }
+            out.println(String.format("  [%3d] %-32s %-7s %-12s power=%-2d max=%d %s%s [%s]",
+                    card.getId(), card.getName(), card.getType(), card.getRow().displayName(),
+                    card.getPower(), card.getCount(), card.getFaction(),
+                    card.isHero() ? " HERO" : "", gwint.story.CardTier.of(card)));
+        }
+        if (compendium != null) {
+            out.println("  (Only Compendium-unlocked cards shown)");
         }
     }
 

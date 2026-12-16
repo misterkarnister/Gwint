@@ -1,0 +1,49 @@
+{
+  "acts": [
+    {
+      "id": 1,
+      "name": "Velen",
+      "minWagerTier": "COMMON",
+      "encounters": 3,
+      "boss": {
+        "name": "Bloody Baron",
+        "faction": "KROLESTWO_POLNOCY"
+      },
+      "leaderUnlockIndex": 2
+    },
+    {
+      "id": 2,
+      "name": "Novigrad",
+      "minWagerTier": "RARE",
+      "encounters": 3,
+      "boss": {
+        "name": "Sigismund Dijkstra",
+        "faction": "KROLESTWO_POLNOCY"
+      },
+      "leaderUnlockIndex": 3
+    },
+    {
+      "id": 3,
+      "name": "Skellige",
+      "minWagerTier": "RARE",
+      "encounters": 3,
+      "boss": {
+        "name": "Crach's Champion",
+        "faction": "SCOIATEL"
+      },
+      "leaderUnlockIndex": 4
+    },
+    {
+      "id": 4,
+      "name": "Grand Tournament",
+      "minWagerTier": "HERO",
+      "encounters": 3,
+      "boss": {
+        "name": "Grand Champion",
+        "faction": "KROLENSTWO_NILFGARDU"
+      },
+      "leaderUnlockIndex": 0,
+      "knockout": true
+    }
+  ]
+}

@@ -36,6 +36,15 @@ import java.util.Set;
  */
 public final class Match {
 
+    public static final class PrebuiltSetup {
+        public final Karta.Faction faction;
+        public final DeckList deck;
+        public final Leader leader;
+        public PrebuiltSetup(Karta.Faction faction, DeckList deck, Leader leader) {
+            this.faction = faction; this.deck = deck; this.leader = leader;
+        }
+    }
+
     private final CardCatalog catalog;
     private final LeaderCatalog leaders;
     private final Random random;
@@ -45,6 +54,7 @@ public final class Match {
     private final InstanceIdSource ids;
     private final GameState state;
     private final GameEngine engine;
+    private final PrebuiltSetup[] prebuilt;
 
     private int round = 1;
     private Player turn;
@@ -61,6 +71,13 @@ public final class Match {
     public Match(CardCatalog catalog, LeaderCatalog leaders,
                  PlayerController playerOne, PlayerController playerTwo,
                  Random random, PrintStream out, MatchListener listener) {
+        this(catalog, leaders, playerOne, playerTwo, random, out, listener, null);
+    }
+
+    public Match(CardCatalog catalog, LeaderCatalog leaders,
+                 PlayerController playerOne, PlayerController playerTwo,
+                 Random random, PrintStream out, MatchListener listener,
+                 PrebuiltSetup[] prebuilt) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.leaders = Objects.requireNonNull(leaders, "leaders");
         this.random = Objects.requireNonNull(random, "random");
@@ -73,6 +90,7 @@ public final class Match {
         };
         this.state = new GameState(players[0].side(), players[1].side(), catalog, ids);
         this.engine = new GameEngine(state);
+        this.prebuilt = prebuilt;
         players[0].attach(state);
         players[1].attach(state);
     }
@@ -95,20 +113,40 @@ public final class Match {
 
     private void setup(Player player) {
         PlayerController controller = player.getController();
-        Karta.Faction faction = controller.chooseFaction(catalog);
-        DeckList deck = controller.buildDeck(catalog, faction);
-        int attempts = 0;
-        while (!deck.isValid() && attempts++ < 10) {
-            out.println(player.getName() + " submitted an invalid deck: " + deck.validationErrors());
+        PrebuiltSetup preset = prebuiltFor(player);
+        Karta.Faction faction;
+        DeckList deck;
+        Leader leader;
+        if (preset != null) {
+            faction = preset.faction;
+            deck = preset.deck;
+            leader = preset.leader;
+            // inform controller for UI state if it cares
+            try { controller.chooseFaction(catalog); } catch (Exception ignored) {}
+        } else {
+            faction = controller.chooseFaction(catalog);
             deck = controller.buildDeck(catalog, faction);
+            int attempts = 0;
+            while (!deck.isValid() && attempts++ < 10) {
+                out.println(player.getName() + " submitted an invalid deck: " + deck.validationErrors());
+                deck = controller.buildDeck(catalog, faction);
+            }
+            if (!deck.isValid()) {
+                throw new IllegalStateException("Cannot build a legal deck for " + player.getName());
+            }
+            leader = controller.chooseLeader(leaders, faction);
         }
-        if (!deck.isValid()) {
-            throw new IllegalStateException("Cannot build a legal deck for " + player.getName());
-        }
-        player.setLeader(controller.chooseLeader(leaders, faction));
+        player.setLeader(leader);
         player.setDeck(deck.toInstances(random, ids));
         out.println(player.getName() + ": " + faction + ", leader "
                 + player.getLeader().getName() + ", " + deck.size() + " cards");
+    }
+
+    private PrebuiltSetup prebuiltFor(Player player) {
+        if (prebuilt == null) return null;
+        if (player == players[0] && prebuilt.length > 0) return prebuilt[0];
+        if (player == players[1] && prebuilt.length > 1) return prebuilt[1];
+        return null;
     }
 
     private void dealAndMulligan(Player player) {
@@ -207,13 +245,6 @@ public final class Match {
             return true;
         }
         if (action instanceof Actions.Leader) {
-<<<<<<< Updated upstream
-            if (player.useLeader()) {
-                lastActionDescription = player.getName() + " uses leader "
-                        + player.getLeader().getName() + " (no effect in power-only rules).";
-            } else {
-                out.println("Leader ability already used.");
-=======
             Leader leader = player.getLeader();
             if (leader == null) {
                 lastActionDescription = "No leader selected.";
@@ -241,7 +272,6 @@ public final class Match {
                 lastActionDescription = player.getName() + " uses leader " + leader.getName() + ": " + result;
             } else {
                 lastActionDescription = "Leader ability had no valid target.";
->>>>>>> Stashed changes
             }
             out.println(lastActionDescription);
             return false;

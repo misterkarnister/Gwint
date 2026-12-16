@@ -84,6 +84,7 @@ public class Karta implements CardView {
     private String transformsTo;
     private String avengerTokenId;
     private boolean token;
+    private String tier;
 
     private transient boolean normalized;
     private transient Set<Ability> normalizedAbilities = EnumSet.noneOf(Ability.class);
@@ -342,6 +343,10 @@ public class Karta implements CardView {
     @Override
     public boolean isToken() {
         return token;
+    }
+
+    public String getTierRaw() {
+        return tier;
     }
 
     public int getId() {

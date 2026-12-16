@@ -92,6 +92,7 @@ final class UiTheme {
             case SCOIATEL -> "Scoia'tael";
             case POTWORY -> "Monsters";
             case KROLENSTWO_NILFGARDU -> "Nilfgaard";
+            case SKELLIGE -> "Skellige";
             case NEUTRAL -> "Neutral";
         };
     }
@@ -105,6 +106,7 @@ final class UiTheme {
             case SCOIATEL -> "Agile scouts and ambush tactics. Rewards careful positioning and timing.";
             case POTWORY -> "Relentless swarms and monstrous survivors. Builds pressure through numbers.";
             case KROLENSTWO_NILFGARDU -> "Spies and calculated control. Turns information into overwhelming advantage.";
+            case SKELLIGE -> "Resilient raiders from the isles. Favors bold pressure and endurance.";
             case NEUTRAL -> "No faction bonus.";
         };
     }

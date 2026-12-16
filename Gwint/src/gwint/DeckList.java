@@ -88,6 +88,17 @@ public final class DeckList {
         return cards.add(card);
     }
 
+    /** Adds a card for Story Mode (enforces faction/copy limits, ignores special-card cap). */
+    public boolean addStory(Karta card) {
+        if (card == null || !allowed(card)) {
+            return false;
+        }
+        if (countOf(card) >= card.getCount()) {
+            return false;
+        }
+        return cards.add(card);
+    }
+
     public int add(Karta card, int amount) {
         int added = 0;
         for (int i = 0; i < amount && add(card); i++) {

@@ -23,8 +23,6 @@ public final class LeaderCatalog {
         "Gwint/assets/data/leaders.json",
         "assets/data/leaders.json"
     };
-<<<<<<< Updated upstream
-=======
     private static final Set<Karta.Faction> SUPPORTED_FACTIONS = EnumSet.of(
             Karta.Faction.KROLESTWO_POLNOCY,
             Karta.Faction.SCOIATEL,
@@ -32,7 +30,6 @@ public final class LeaderCatalog {
             Karta.Faction.KROLENSTWO_NILFGARDU,
             Karta.Faction.SKELLIGE
     );
->>>>>>> Stashed changes
 
     private final List<Leader> leaders;
 
@@ -56,14 +53,6 @@ public final class LeaderCatalog {
             if (leader.getName() == null || leader.getName().isBlank()) {
                 throw new IllegalStateException("Leader at index " + i + " has no name");
             }
-            if (leader.getFaction() == null || !PLAYABLE_FACTIONS.contains(leader.getFaction())) {
-                throw new IllegalStateException("Leader " + leader.getName() + " has no playable faction");
-            }
-<<<<<<< Updated upstream
-=======
-            if (leader.getName() == null || leader.getName().isBlank()) {
-                throw new IllegalStateException("Leader at index " + i + " has no name");
-            }
             if (leader.getFaction() == null || !SUPPORTED_FACTIONS.contains(leader.getFaction())) {
                 throw new IllegalStateException("Leader " + leader.getName() + " has no playable faction");
             }
@@ -77,9 +66,11 @@ public final class LeaderCatalog {
                 throw new IllegalStateException("Duplicate leader id " + leader.getId());
             }
             result.add(leader);
->>>>>>> Stashed changes
         }
-        return result.isEmpty() ? new LeaderCatalog(defaults()) : new LeaderCatalog(result);
+        if (result.isEmpty()) {
+            throw new IllegalStateException("Leader catalog is empty: " + RESOURCE);
+        }
+        return new LeaderCatalog(result);
     }
 
     private static String readJson() {

@@ -63,6 +63,7 @@ final class SetupWizard {
     private final LeaderCatalog leaders;
     private final Random random;
     private final Runnable onQuit;
+    private final gwint.story.CompendiumService compendium;
     private final List<JDialog> dialogs = new ArrayList<>();
     private volatile boolean cancelled;
 
@@ -82,10 +83,16 @@ final class SetupWizard {
     }
 
     SetupWizard(CardCatalog cards, LeaderCatalog leaders, Random random, Runnable onQuit) {
+        this(cards, leaders, random, onQuit, null);
+    }
+
+    SetupWizard(CardCatalog cards, LeaderCatalog leaders, Random random, Runnable onQuit,
+                gwint.story.CompendiumService compendium) {
         this.cards = cards;
         this.leaders = leaders;
         this.random = random;
         this.onQuit = onQuit;
+        this.compendium = compendium;
     }
 
     Karta.Faction chooseFaction() {
@@ -209,7 +216,7 @@ final class SetupWizard {
 
     private DeckList showDeckDialog(Karta.Faction chosenFaction) {
         AtomicReference<DeckList> working = new AtomicReference<>(new DeckList(cards, chosenFaction));
-        List<Karta> available = cards.allowedFor(chosenFaction);
+        List<Karta> available = compendium == null ? cards.allowedFor(chosenFaction) : compendium.unlockedCardsForFaction(chosenFaction);
         AtomicReference<DeckList> result = new AtomicReference<>();
         AtomicReference<JDialog> dialogRef = new AtomicReference<>();
         AtomicReference<DeckFocus> focus = new AtomicReference<>(DeckFocus.AVAILABLE);
@@ -476,7 +483,7 @@ final class SetupWizard {
     }
 
     private Leader showLeaderDialog(Karta.Faction chosenFaction) {
-        List<Leader> options = leaders.forFaction(chosenFaction);
+        List<Leader> options = compendium == null ? leaders.forFaction(chosenFaction) : compendium.unlockedLeadersForFaction(chosenFaction);
         if (options.size() != 3) {
             throw new IllegalStateException("Expected exactly 3 leaders for faction " + chosenFaction
                     + " in leaders.json, found " + options.size());
