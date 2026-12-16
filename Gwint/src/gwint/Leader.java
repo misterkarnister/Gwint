@@ -46,8 +46,21 @@ public class Leader {
         return abilityId;
     }
 
+    public LeaderAbility ability() {
+        return LeaderAbility.fromId(abilityId);
+    }
+
+    public boolean isActive() {
+        return ability().isActive();
+    }
+
+    public boolean isPassive() {
+        return ability().isPassive();
+    }
+
     @Override
     public String toString() {
-        return name + " (" + faction + ") - " + description;
+        String tag = isPassive() ? " [Passive]" : " [Active]";
+        return name + " (" + faction + ")" + tag + " - " + description;
     }
 }

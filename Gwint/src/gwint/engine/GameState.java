@@ -51,6 +51,19 @@ public final class GameState {
         throw new IllegalArgumentException("Side does not belong to this game");
     }
 
+    public boolean hasPassive(gwint.LeaderAbility ability) {
+        for (SideState side : sides) {
+            if (side.hasPassive(ability)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasPassive(gwint.LeaderAbility ability, SideState owner) {
+        return owner != null && owner.hasPassive(ability);
+    }
+
     public CardLibrary library() {
         return library;
     }
@@ -173,6 +186,7 @@ public final class GameState {
             for (CardInstance special : side.takeSpecialsForCleanup()) {
                 side.addToDiscard(special);
             }
+            side.clearLeaderHornRow();
         }
         clearWeather();
     }

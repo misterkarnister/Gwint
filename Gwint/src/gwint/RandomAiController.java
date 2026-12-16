@@ -97,4 +97,19 @@ public final class RandomAiController implements PlayerController {
     public CardInstance chooseDecoyTarget(Match match, Player self, List<CardInstance> options) {
         return options.get(random.nextInt(options.size()));
     }
+
+    @Override
+    public CardInstance chooseLeaderDeckCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        return options.isEmpty() ? null : options.get(random.nextInt(options.size()));
+    }
+
+    @Override
+    public CardInstance chooseLeaderDiscardCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        return options.isEmpty() ? null : options.get(random.nextInt(options.size()));
+    }
+
+    @Override
+    public CardInstance chooseLeaderHandCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        return options.isEmpty() ? null : options.get(random.nextInt(options.size()));
+    }
 }

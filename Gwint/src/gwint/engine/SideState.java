@@ -18,6 +18,11 @@ public final class SideState {
     private final EnumMap<BattleRow, List<CardInstance>> units = new EnumMap<>(BattleRow.class);
     private final EnumMap<BattleRow, CardInstance> specials = new EnumMap<>(BattleRow.class);
 
+    private gwint.Leader leader;
+    private boolean leaderUsed;
+    private boolean leaderAbilityCancelled;
+    private BattleRow leaderHornRow;
+
     public SideState(String name) {
         this.name = Objects.requireNonNull(name, "name");
         for (BattleRow row : BattleRow.values()) {
@@ -27,6 +32,60 @@ public final class SideState {
 
     public String name() {
         return name;
+    }
+
+    public gwint.Leader leader() {
+        return leader;
+    }
+
+    public void setLeader(gwint.Leader leader) {
+        this.leader = leader;
+        if (leader != null && leader.isPassive()) {
+            this.leaderUsed = true; // passive leaders are never manually activated
+        }
+    }
+
+    public boolean isLeaderUsed() {
+        return leaderUsed;
+    }
+
+    public boolean isLeaderAbilityCancelled() {
+        return leaderAbilityCancelled;
+    }
+
+    public void cancelLeaderAbility() {
+        this.leaderAbilityCancelled = true;
+    }
+
+    public boolean canUseLeader() {
+        return leader != null && !leaderUsed && !leaderAbilityCancelled && leader.isActive();
+    }
+
+    /** Marks leader as used. Returns false when it cannot be used. */
+    public boolean useLeader() {
+        if (!canUseLeader()) {
+            return false;
+        }
+        leaderUsed = true;
+        return true;
+    }
+
+    public boolean hasPassive(gwint.LeaderAbility ability) {
+        return !leaderAbilityCancelled
+                && leader != null
+                && leader.ability() == ability;
+    }
+
+    public BattleRow leaderHornRow() {
+        return leaderHornRow;
+    }
+
+    public void setLeaderHornRow(BattleRow row) {
+        this.leaderHornRow = row;
+    }
+
+    public void clearLeaderHornRow() {
+        this.leaderHornRow = null;
     }
 
     public List<CardInstance> deck() {

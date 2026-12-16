@@ -43,4 +43,24 @@ public interface PlayerController {
     default CardInstance chooseDecoyTarget(Match match, Player self, List<CardInstance> options) {
         return options.get(0);
     }
+
+    /** Chooses a card from own deck for a leader ability (weather/search). */
+    default CardInstance chooseLeaderDeckCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        return options.isEmpty() ? null : options.get(0);
+    }
+
+    /** Chooses a card from a discard pile for a leader ability. */
+    default CardInstance chooseLeaderDiscardCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        return options.isEmpty() ? null : options.get(0);
+    }
+
+    /** Chooses a card from hand for a leader ability. */
+    default CardInstance chooseLeaderHandCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        return options.isEmpty() ? null : options.get(0);
+    }
+
+    /** Shows revealed cards (Emhyr: Emperor of Nilfgaard). Default: no-op. */
+    default void revealCards(Match match, Player self, List<CardInstance> cards, String prompt) {
+        // no-op by default (AI/console minimal)
+    }
 }

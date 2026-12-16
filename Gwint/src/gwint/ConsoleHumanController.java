@@ -287,6 +287,33 @@ public final class ConsoleHumanController implements PlayerController {
         return options.get(readNumber("Card number: ", 1, options.size()) - 1);
     }
 
+    @Override
+    public CardInstance chooseLeaderDeckCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        out.println("\n" + prompt + ":");
+        printNumbered(options, match, self);
+        return options.get(readNumber("Card number: ", 1, options.size()) - 1);
+    }
+
+    @Override
+    public CardInstance chooseLeaderDiscardCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        out.println("\n" + prompt + ":");
+        printNumbered(options, match, self);
+        return options.get(readNumber("Card number: ", 1, options.size()) - 1);
+    }
+
+    @Override
+    public CardInstance chooseLeaderHandCard(Match match, Player self, List<CardInstance> options, String prompt) {
+        out.println("\n" + prompt + ":");
+        printNumbered(options, match, self);
+        return options.get(readNumber("Card number: ", 1, options.size()) - 1);
+    }
+
+    @Override
+    public void revealCards(Match match, Player self, List<CardInstance> cards, String prompt) {
+        out.println("\n" + prompt + ":");
+        printNumbered(cards, match, self);
+    }
+
     private BattleRow askRow(List<BattleRow> options, Match match, Player self) {
         for (int i = 0; i < options.size(); i++) {
             BattleRow option = options.get(i);

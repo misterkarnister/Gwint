@@ -99,6 +99,10 @@ public record RowModifiers(
         if (hornSpecial != null && hornSpecial.definition().has(Ability.COMMANDERS_HORN)) {
             horns.add(hornSpecial.definition().name());
         }
+        if (side.leaderHornRow() == row && hornSpecial == null) {
+            gwint.Leader leader = side.leader();
+            horns.add((leader == null ? "Leader" : leader.getName()) + " (Leader)");
+        }
 
         for (CardInstance unit : side.units(row)) {
             if (!StrengthCalculator.isUnitLike(unit)) {

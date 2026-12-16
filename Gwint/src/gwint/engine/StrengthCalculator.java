@@ -26,7 +26,7 @@ public final class StrengthCalculator {
         BattleRow row = unit.row();
         SideState owner = state.ownerOf(unit);
         boolean weathered = row != null && isWeathered(state, row);
-        int working = weathered ? 1 : base;
+        int working = weathered ? weatheredStrength(state, owner, base) : base;
 
         int bondCount = 0;
         String bondKey = def.has(Ability.TIGHT_BOND) ? def.bondGroupId() : null;
@@ -46,10 +46,16 @@ public final class StrengthCalculator {
         boolean hornApplied = false;
         if (row != null && owner != null) {
             hornApplied = hasHornSpecial(state, owner, row)
-                    || hasOtherUnitHorn(state, owner, row, unit.uid());
+                    || hasOtherUnitHorn(state, owner, row, unit.uid())
+                    || hasLeaderHorn(state, owner, row);
             if (hornApplied) {
                 working *= 2;
             }
+        }
+
+        boolean spyBoosted = def.has(Ability.SPY) && isSpyDoubled(state);
+        if (spyBoosted) {
+            working *= 2;
         }
 
         return new StrengthBreakdown(unit.uid(), def.name(), base,
@@ -138,5 +144,37 @@ public final class StrengthCalculator {
             }
         }
         return false;
+    }
+
+    private static boolean hasLeaderHorn(GameState state, SideState side, BattleRow row) {
+        if (side.leaderHornRow() != row) {
+            return false;
+        }
+        // Leader horn does not stack with any existing Commander's Horn on the row.
+        if (hasHornSpecial(state, side, row)) {
+            return false;
+        }
+        // Also do not stack with a unit-based horn (e.g. Dandelion).
+        for (CardInstance candidate : side.units(row)) {
+            CardView def = candidate.definition();
+            if (!def.isHero() && isUnitLike(candidate) && def.has(Ability.COMMANDERS_HORN)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int weatheredStrength(GameState state, SideState owner, int base) {
+        if (owner != null && owner.hasPassive(gwint.LeaderAbility.SK_BRAN_WEATHER_PASSIVE)) {
+            return Math.max(1, (int) Math.ceil(base / 2.0));
+        }
+        if (state.hasPassive(gwint.LeaderAbility.SK_BRAN_WEATHER_PASSIVE, owner)) {
+            // defensive: if state knows owner; no-op, covered above
+        }
+        return 1;
+    }
+
+    private static boolean isSpyDoubled(GameState state) {
+        return state.hasPassive(gwint.LeaderAbility.MO_EREDIN_TREACHEROUS_PASSIVE);
     }
 }

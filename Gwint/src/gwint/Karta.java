@@ -24,6 +24,7 @@ public class Karta implements CardView {
         SCOIATEL,
         POTWORY,
         KROLENSTWO_NILFGARDU,
+        SKELLIGE,
         NEUTRAL
     }
 

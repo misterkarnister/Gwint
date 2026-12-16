@@ -1,17 +1,156 @@
 [
-  {"id": 1, "name": "Vernon Roche", "faction": "KROLESTWO_POLNOCY", "description": "Seasoned commander", "abilityId": "NONE"},
-  {"id": 2, "name": "John Natalis", "faction": "KROLESTWO_POLNOCY", "description": "Careful tactician", "abilityId": "NONE"},
-  {"id": 3, "name": "Esterad Thyssen", "faction": "KROLESTWO_POLNOCY", "description": "Wealthy patron of the arts", "abilityId": "NONE"},
-
-  {"id": 4, "name": "Emhyr var Emreis", "faction": "KROLENSTWO_NILFGARDU", "description": "Emperor of Nilfgaard", "abilityId": "NONE"},
-  {"id": 5, "name": "Morvran Voorhis", "faction": "KROLENSTWO_NILFGARDU", "description": "Ambitious general", "abilityId": "NONE"},
-  {"id": 6, "name": "Tibor Eggebracht", "faction": "KROLENSTWO_NILFGARDU", "description": "Proud and ruthless noble", "abilityId": "NONE"},
-
-  {"id": 7, "name": "Eithne", "faction": "SCOIATEL", "description": "Ancient druid sage", "abilityId": "NONE"},
-  {"id": 8, "name": "Isengrim Faoiltiarna", "faction": "SCOIATEL", "description": "Guerrilla commander", "abilityId": "NONE"},
-  {"id": 9, "name": "Iorveth", "faction": "SCOIATEL", "description": "Radical elf leader", "abilityId": "NONE"},
-
-  {"id": 10, "name": "Dagon", "faction": "POTWORY", "description": "Primitive druid of the swamps", "abilityId": "NONE"},
-  {"id": 11, "name": "The Unseen Elder", "faction": "POTWORY", "description": "Immortal vampire elder", "abilityId": "NONE"},
-  {"id": 12, "name": "Kayran", "faction": "POTWORY", "description": "Ancient beast of the mountains", "abilityId": "NONE"}
+  {
+    "id": 1,
+    "name": "Foltest: King of Temeria",
+    "faction": "KROLESTWO_POLNOCY",
+    "description": "Pick an Impenetrable Fog card from your deck and play it instantly.",
+    "abilityId": "NR_FOLTEST_FOG"
+  },
+  {
+    "id": 2,
+    "name": "Foltest: Lord Commander of the North",
+    "faction": "KROLESTWO_POLNOCY",
+    "description": "Clear any weather effects currently in play.",
+    "abilityId": "NR_FOLTEST_CLEAR_WEATHER"
+  },
+  {
+    "id": 3,
+    "name": "Foltest: The Siegemaster",
+    "faction": "KROLESTWO_POLNOCY",
+    "description": "Doubles the strength of all your Siege units (unless a Commander's Horn is already present on that row).",
+    "abilityId": "NR_FOLTEST_HORN_SIEGE"
+  },
+  {
+    "id": 4,
+    "name": "Foltest: The Steel-Forged",
+    "faction": "KROLESTWO_POLNOCY",
+    "description": "Destroy your enemy's strongest Siege unit(s) if the combined strength of all their Siege units is 10 or more.",
+    "abilityId": "NR_FOLTEST_SCORCH_SIEGE"
+  },
+  {
+    "id": 5,
+    "name": "Foltest: Son of Medell",
+    "faction": "KROLESTWO_POLNOCY",
+    "description": "Destroy your enemy's strongest Ranged Combat unit(s) if the combined strength of all their Ranged Combat units is 10 or more.",
+    "abilityId": "NR_FOLTEST_SCORCH_RANGED"
+  },
+  {
+    "id": 6,
+    "name": "Emhyr var Emreis: His Imperial Majesty",
+    "faction": "KROLENSTWO_NILFGARDU",
+    "description": "Pick a Torrential Rain card from your deck and play it instantly.",
+    "abilityId": "NG_EMHYR_RAIN"
+  },
+  {
+    "id": 7,
+    "name": "Emhyr var Emreis: Emperor of Nilfgaard",
+    "faction": "KROLENSTWO_NILFGARDU",
+    "description": "Look at 3 random cards from your opponent's hand.",
+    "abilityId": "NG_EMHYR_LOOK_3"
+  },
+  {
+    "id": 8,
+    "name": "Emhyr var Emreis: The White Flame",
+    "faction": "KROLENSTWO_NILFGARDU",
+    "description": "Cancel your opponent's Leader Ability for the rest of the match.",
+    "abilityId": "NG_EMHYR_CANCEL_LEADER"
+  },
+  {
+    "id": 9,
+    "name": "Emhyr var Emreis: The Relentless",
+    "faction": "KROLENSTWO_NILFGARDU",
+    "description": "Draw a card of your choice from your opponent's discard pile into your hand (excluding Hero cards).",
+    "abilityId": "NG_EMHYR_STEAL_DISCARD"
+  },
+  {
+    "id": 10,
+    "name": "Emhyr var Emreis: Invader of the North",
+    "faction": "KROLENSTWO_NILFGARDU",
+    "description": "Abilities that restore a unit to the battlefield restore a randomly-chosen unit instead. Affects both players.",
+    "abilityId": "NG_EMHYR_INVADER_PASSIVE"
+  },
+  {
+    "id": 11,
+    "name": "Eredin: Commander of the Red Riders",
+    "faction": "POTWORY",
+    "description": "Pick any weather card from your deck and play it instantly.",
+    "abilityId": "MO_EREDIN_WEATHER"
+  },
+  {
+    "id": 12,
+    "name": "Eredin: Bringer of Death",
+    "faction": "POTWORY",
+    "description": "Doubles the strength of all your Close Combat units (unless a Commander's Horn is already present on that row).",
+    "abilityId": "MO_EREDIN_HORN_MELEE"
+  },
+  {
+    "id": 13,
+    "name": "Eredin: King of the Wild Hunt",
+    "faction": "POTWORY",
+    "description": "Restore a card of your choice from your discard pile to your hand (excluding Hero cards).",
+    "abilityId": "MO_EREDIN_REVIVE_DISCARD"
+  },
+  {
+    "id": 14,
+    "name": "Eredin: Destroyer of Worlds",
+    "faction": "POTWORY",
+    "description": "Discard 2 cards of your choice from your hand, then draw 1 card of your choice from your deck.",
+    "abilityId": "MO_EREDIN_DISCARD2_DRAW1"
+  },
+  {
+    "id": 15,
+    "name": "Eredin: The Treacherous",
+    "faction": "POTWORY",
+    "description": "Doubles the strength of all Spy cards on the battlefield (affects both players).",
+    "abilityId": "MO_EREDIN_TREACHEROUS_PASSIVE"
+  },
+  {
+    "id": 16,
+    "name": "Francesca Findabair: Pureblood Elf",
+    "faction": "SCOIATEL",
+    "description": "Pick a Biting Frost card from your deck and play it instantly.",
+    "abilityId": "ST_FRANCESCA_FROST"
+  },
+  {
+    "id": 17,
+    "name": "Francesca Findabair: The Beautiful",
+    "faction": "SCOIATEL",
+    "description": "Doubles the strength of all your Ranged Combat units (unless a Commander's Horn is already present on that row).",
+    "abilityId": "ST_FRANCESCA_HORN_RANGED"
+  },
+  {
+    "id": 18,
+    "name": "Francesca Findabair: Daisy of the Valley",
+    "faction": "SCOIATEL",
+    "description": "Draw 1 extra card from your deck at the beginning of the match.",
+    "abilityId": "ST_FRANCESCA_DAISY_PASSIVE"
+  },
+  {
+    "id": 19,
+    "name": "Francesca Findabair: Queen of Dol Blathanna",
+    "faction": "SCOIATEL",
+    "description": "Destroy your enemy's strongest Close Combat unit(s) if the combined strength of all their Close Combat units is 10 or more.",
+    "abilityId": "ST_FRANCESCA_SCORCH_MELEE"
+  },
+  {
+    "id": 20,
+    "name": "Francesca Findabair: Hope of the Aen Seidhe",
+    "faction": "SCOIATEL",
+    "description": "Move your Agile units to whichever valid row maximizes their strength (accounting for active weather and Commander's Horn effects; units already on their optimal row stay put).",
+    "abilityId": "ST_FRANCESCA_OPTIMIZE_AGILE"
+  },
+  {
+    "id": 21,
+    "name": "Crach an Craite",
+    "faction": "SKELLIGE",
+    "description": "Shuffle all cards from each player's graveyard back into their respective decks.",
+    "abilityId": "SK_CRACH_RESTORE_GRAVEYARDS"
+  },
+  {
+    "id": 22,
+    "name": "King Bran",
+    "faction": "SKELLIGE",
+    "description": "Your units only lose half of their base strength during bad weather conditions (instead of being reduced to 1).",
+    "abilityId": "SK_BRAN_WEATHER_PASSIVE"
+  }
 ]

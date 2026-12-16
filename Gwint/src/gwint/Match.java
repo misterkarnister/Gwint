@@ -3,6 +3,7 @@ package gwint;
 import gwint.engine.Ability;
 import gwint.engine.BattleRow;
 import gwint.engine.CardChoice;
+import gwint.engine.CardKind;
 import gwint.engine.ChoiceRequest;
 import gwint.engine.GameEngine;
 import gwint.engine.GameState;
@@ -129,6 +130,21 @@ public final class Match {
         player.returnToDeck(exchange, random);
         player.draw(exchange.size());
         out.println(player.getName() + " exchanged " + exchange.size() + " card(s) at the start");
+        applyPassiveStartOfMatch(player);
+    }
+
+    private void applyPassiveStartOfMatch(Player player) {
+        Leader leader = player.getLeader();
+        if (leader == null || player.side().isLeaderAbilityCancelled()) {
+            return;
+        }
+        if (leader.ability() == LeaderAbility.ST_FRANCESCA_DAISY_PASSIVE) {
+            int drawn = player.draw(1);
+            if (drawn > 0) {
+                lastActionDescription = player.getName() + " draws 1 extra card (Daisy of the Valley).";
+                out.println(lastActionDescription);
+            }
+        }
     }
 
     private void playRound() {
@@ -191,11 +207,41 @@ public final class Match {
             return true;
         }
         if (action instanceof Actions.Leader) {
+<<<<<<< Updated upstream
             if (player.useLeader()) {
                 lastActionDescription = player.getName() + " uses leader "
                         + player.getLeader().getName() + " (no effect in power-only rules).";
             } else {
+                out.println("Leader ability already used.");
+=======
+            Leader leader = player.getLeader();
+            if (leader == null) {
+                lastActionDescription = "No leader selected.";
+                out.println(lastActionDescription);
+                return false;
+            }
+            if (!leader.isActive()) {
+                lastActionDescription = leader.getName() + " is passive and cannot be activated manually.";
+                out.println(lastActionDescription);
+                return false;
+            }
+            if (player.side().isLeaderAbilityCancelled()) {
+                lastActionDescription = leader.getName() + "'s ability was cancelled.";
+                out.println(lastActionDescription);
+                return false;
+            }
+            if (player.isLeaderUsed()) {
                 lastActionDescription = "Leader ability already used.";
+                out.println(lastActionDescription);
+                return false;
+            }
+            String result = useLeaderAbility(player);
+            if (result != null) {
+                player.useLeader();
+                lastActionDescription = player.getName() + " uses leader " + leader.getName() + ": " + result;
+            } else {
+                lastActionDescription = "Leader ability had no valid target.";
+>>>>>>> Stashed changes
             }
             out.println(lastActionDescription);
             return false;
@@ -354,11 +400,266 @@ public final class Match {
                     : controller.chooseRow(this, player, row.card(), row.options());
         }
         if (request instanceof CardChoice card) {
-            return card.purpose() == gwint.engine.CardPurpose.REVIVE
-                    ? controller.chooseRevival(this, player, card.options())
-                    : controller.chooseDecoyTarget(this, player, card.options());
+            if (card.purpose() == gwint.engine.CardPurpose.REVIVE
+                    && state.hasPassive(LeaderAbility.NG_EMHYR_INVADER_PASSIVE)) {
+                // Invader of the North: restore a randomly-chosen unit instead. Affects both players.
+                List<CardInstance> options = card.options();
+                return options.get(random.nextInt(options.size()));
+            }
+            return switch (card.purpose()) {
+                case REVIVE -> controller.chooseRevival(this, player, card.options());
+                case DECOY -> controller.chooseDecoyTarget(this, player, card.options());
+                case LEADER_DECK_WEATHER -> controller.chooseLeaderDeckCard(this, player, card.options(), card.prompt());
+                case LEADER_REVIVE_HAND -> controller.chooseLeaderDiscardCard(this, player, card.options(), card.prompt());
+                case LEADER_STEAL_DISCARD -> controller.chooseLeaderDiscardCard(this, player, card.options(), card.prompt());
+                case LEADER_DISCARD_HAND -> controller.chooseLeaderHandCard(this, player, card.options(), card.prompt());
+                case LEADER_DRAW_DECK -> controller.chooseLeaderDeckCard(this, player, card.options(), card.prompt());
+            };
         }
         throw new IllegalStateException("Unknown choice request: " + request);
+    }
+
+    private String useLeaderAbility(Player player) {
+        Leader leader = player.getLeader();
+        if (leader == null) {
+            return null;
+        }
+        LeaderAbility ability = leader.ability();
+        if (ability.isAnyWeatherFromDeck()) {
+            return playWeatherFromDeck(player, null);
+        }
+        if (ability.deckWeatherType().isPresent()) {
+            return playWeatherFromDeck(player, ability.deckWeatherType().get());
+        }
+        BattleRow hornRow = ability.hornRow();
+        if (hornRow != null) {
+            return useLeaderHorn(player, hornRow);
+        }
+        BattleRow scorchRow = ability.scorchRow();
+        if (scorchRow != null) {
+            return useLeaderScorchRow(player, scorchRow);
+        }
+        return switch (ability) {
+            case NR_FOLTEST_CLEAR_WEATHER -> {
+                int cleared = state.clearWeather();
+                yield cleared > 0 ? "Cleared weather." : "No weather to clear.";
+            }
+            case NG_EMHYR_LOOK_3 -> lookAtOpponentHand(player);
+            case NG_EMHYR_CANCEL_LEADER -> {
+                other(player).side().cancelLeaderAbility();
+                yield "Opponent leader ability cancelled.";
+            }
+            case NG_EMHYR_STEAL_DISCARD -> stealFromOpponentDiscard(player);
+            case MO_EREDIN_REVIVE_DISCARD -> reviveOwnDiscardToHand(player);
+            case MO_EREDIN_DISCARD2_DRAW1 -> discardTwoDrawOne(player);
+            case ST_FRANCESCA_OPTIMIZE_AGILE -> optimizeAgileUnits(player);
+            case SK_CRACH_RESTORE_GRAVEYARDS -> restoreGraveyards();
+            default -> null;
+        };
+    }
+
+    private String playWeatherFromDeck(Player player, WeatherType onlyType) {
+        List<CardInstance> options = new ArrayList<>();
+        for (CardInstance card : player.getDeck()) {
+            if (card.card().getType() != Karta.Type.SPECIAL) {
+                continue;
+            }
+            Set<WeatherType> types = weatherTypesOf(card);
+            if (types.isEmpty()) {
+                continue;
+            }
+            if (onlyType == null || types.contains(onlyType)) {
+                options.add(card);
+            }
+        }
+        if (options.isEmpty()) {
+            return "No matching weather card in deck.";
+        }
+        CardInstance picked = player.getController().chooseLeaderDeckCard(this, player, options,
+                "Choose a weather card from your deck to play instantly");
+        if (picked == null || !options.contains(picked)) {
+            picked = options.get(0);
+        }
+        if (!player.side().removeFromDeck(picked)) {
+            return "Selected card is no longer in deck.";
+        }
+        state.addWeatherCard(picked, player.side());
+        return "Played " + picked.card().getName() + " from deck.";
+    }
+
+    private static Set<WeatherType> weatherTypesOf(CardInstance card) {
+        Set<WeatherType> out = EnumSet.noneOf(WeatherType.class);
+        for (Ability a : card.definition().abilities()) {
+            out.addAll(WeatherType.forAbility(a));
+        }
+        return out;
+    }
+
+    private String useLeaderHorn(Player player, BattleRow row) {
+        if (state.activeSpecial(player.side(), row) != null
+                && state.activeSpecial(player.side(), row).definition().has(Ability.COMMANDERS_HORN)) {
+            return "Commander's Horn already present on " + UiTheme.rowName(row.toKarta()) + ".";
+        }
+        // mark as used by setting a virtual effect via side marker: easiest is to place no card but record in side.
+        // We model leader horn as a row horn flag on SideState.
+        player.side().setLeaderHornRow(row);
+        return "Doubled " + UiTheme.rowName(row.toKarta()) + " row.";
+    }
+
+    private String useLeaderScorchRow(Player player, BattleRow row) {
+        SideState enemy = other(player).side();
+        int total = 0;
+        for (CardInstance unit : enemy.units(row)) {
+            if (StrengthCalculator.isUnitLike(unit)) {
+                total += engine.effectiveStrength(unit);
+            }
+        }
+        if (total < 10) {
+            return "Enemy " + UiTheme.rowName(row.toKarta()) + " total is below 10.";
+        }
+        int max = -1;
+        for (CardInstance unit : enemy.units(row)) {
+            if (unit.definition().isHero() || !StrengthCalculator.isUnitLike(unit)) continue;
+            max = Math.max(max, engine.effectiveStrength(unit));
+        }
+        if (max < 0) {
+            return "No valid target.";
+        }
+        List<CardInstance> toKill = new ArrayList<>();
+        for (CardInstance unit : enemy.units(row)) {
+            if (unit.definition().isHero() || !StrengthCalculator.isUnitLike(unit)) continue;
+            if (engine.effectiveStrength(unit) == max) toKill.add(unit);
+        }
+        for (CardInstance unit : toKill) {
+            state.removeUnitToDiscard(enemy, unit, GameState.RemovalReason.SCORCH);
+        }
+        return "Destroyed " + toKill.size() + " strongest enemy unit(s) on " + UiTheme.rowName(row.toKarta()) + ".";
+    }
+
+    private String lookAtOpponentHand(Player player) {
+        Player opp = other(player);
+        List<CardInstance> hand = new ArrayList<>(opp.getHand());
+        if (hand.isEmpty()) {
+            return "Opponent hand is empty.";
+        }
+        java.util.Collections.shuffle(hand, random);
+        List<CardInstance> reveal = hand.subList(0, Math.min(3, hand.size()));
+        player.getController().revealCards(this, player, new ArrayList<>(reveal),
+                "Opponent's hand (3 random cards)");
+        return "Looked at " + reveal.size() + " random card(s) from opponent's hand.";
+    }
+
+    private String stealFromOpponentDiscard(Player player) {
+        if (state.hasPassive(LeaderAbility.NG_EMHYR_INVADER_PASSIVE)) {
+            // Invader of the North changes medic/restore-to-battlefield; stealing to hand is not affected.
+        }
+        SideState enemy = other(player).side();
+        List<CardInstance> options = new ArrayList<>();
+        for (CardInstance card : enemy.discard()) {
+            if (card.definition().cardKind() == CardKind.UNIT && !card.definition().isHero()) {
+                options.add(card);
+            }
+        }
+        if (options.isEmpty()) {
+            return "Opponent discard has no non-hero unit.";
+        }
+        CardInstance chosen = player.getController().chooseLeaderDiscardCard(this, player, options,
+                "Choose a card from opponent's discard pile (to your hand)");
+        if (chosen == null || !options.contains(chosen)) chosen = options.get(0);
+        if (!enemy.removeFromDiscard(chosen)) return "Selected card not in discard.";
+        player.side().addToHand(chosen);
+        return "Took " + chosen.card().getName() + " from opponent's discard.";
+    }
+
+    private String reviveOwnDiscardToHand(Player player) {
+        List<CardInstance> options = new ArrayList<>();
+        for (CardInstance card : player.side().discard()) {
+            if (card.definition().cardKind() == CardKind.UNIT && !card.definition().isHero()) {
+                options.add(card);
+            }
+        }
+        if (options.isEmpty()) {
+            return "No non-hero unit in discard.";
+        }
+        CardInstance chosen = player.getController().chooseLeaderDiscardCard(this, player, options,
+                "Choose a card from your discard pile to restore to hand");
+        if (chosen == null || !options.contains(chosen)) chosen = options.get(0);
+        if (!player.side().removeFromDiscard(chosen)) return "Selected card not in discard.";
+        player.side().addToHand(chosen);
+        return "Restored " + chosen.card().getName() + " to hand.";
+    }
+
+    private String discardTwoDrawOne(Player player) {
+        List<CardInstance> hand = new ArrayList<>(player.getHand());
+        if (hand.isEmpty()) return "No cards in hand.";
+        // discard up to 2
+        List<CardInstance> toDiscard = new ArrayList<>();
+        List<CardInstance> remaining = new ArrayList<>(hand);
+        for (int i = 0; i < 2 && !remaining.isEmpty(); i++) {
+            CardInstance pick = player.getController().chooseLeaderHandCard(this, player, remaining,
+                    "Choose card " + (i + 1) + " of 2 to discard");
+            if (pick == null || !remaining.contains(pick)) pick = remaining.get(0);
+            toDiscard.add(pick);
+            remaining.remove(pick);
+            player.side().removeFromHand(pick);
+            player.side().addToDiscard(pick);
+        }
+        List<CardInstance> deckOptions = new ArrayList<>(player.getDeck());
+        if (deckOptions.isEmpty()) {
+            return "Discarded " + toDiscard.size() + " card(s); deck is empty.";
+        }
+        CardInstance drawn = player.getController().chooseLeaderDeckCard(this, player, deckOptions,
+                "Choose 1 card from your deck to draw");
+        if (drawn == null || !deckOptions.contains(drawn)) drawn = deckOptions.get(0);
+        player.side().removeFromDeck(drawn);
+        player.side().addToHand(drawn);
+        return "Discarded " + toDiscard.size() + " and drew " + drawn.card().getName() + ".";
+    }
+
+    private String optimizeAgileUnits(Player player) {
+        int moved = 0;
+        for (CardInstance unit : new ArrayList<>(player.side().allUnits())) {
+            List<BattleRow> rows = unit.definition().playableRows();
+            if (rows.size() < 2) continue; // only agile/multi-row
+            BattleRow best = unit.row();
+            int bestScore = projectedRowScoreForUnit(player, unit, best);
+            for (BattleRow candidate : rows) {
+                int score = projectedRowScoreForUnit(player, unit, candidate);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+            if (best != null && best != unit.row()) {
+                player.side().removeUnit(unit);
+                player.side().placeUnit(unit, best);
+                moved++;
+            }
+        }
+        return moved == 0 ? "No Agile units needed moving." : "Moved " + moved + " Agile unit(s) to optimal rows.";
+    }
+
+    private int projectedRowScoreForUnit(Player player, CardInstance unit, BattleRow targetRow) {
+        if (targetRow == null) return Integer.MIN_VALUE;
+        BattleRow original = unit.row();
+        SideState side = player.side();
+        // temporarily move
+        if (original != null) side.removeUnit(unit);
+        side.placeUnit(unit, targetRow);
+        int score = engine.rowStrength(side, targetRow);
+        // move back
+        side.removeUnit(unit);
+        if (original != null) side.placeUnit(unit, original);
+        return score;
+    }
+
+    private String restoreGraveyards() {
+        for (Player p : players) {
+            List<CardInstance> discard = new ArrayList<>(p.side().discard());
+            for (CardInstance c : discard) p.side().removeFromDiscard(c);
+            p.side().returnToDeck(discard, random);
+        }
+        return "Shuffled both graveyards back into decks.";
     }
 
     private boolean bothPassed() {

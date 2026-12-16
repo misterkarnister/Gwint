@@ -19,8 +19,6 @@ public final class Player {
     private final SideState side;
 
     private GameState gameState;
-    private Leader leader;
-    private boolean leaderUsed;
     private boolean passed;
     private int roundWins;
 
@@ -53,24 +51,20 @@ public final class Player {
     }
 
     public Leader getLeader() {
-        return leader;
+        return side.leader();
     }
 
     public void setLeader(Leader leader) {
-        this.leader = leader;
+        side.setLeader(leader);
     }
 
     public boolean isLeaderUsed() {
-        return leaderUsed;
+        return side.isLeaderUsed();
     }
 
     /** Marks the leader ability as spent. Returns false if it was already used. */
     public boolean useLeader() {
-        if (leader == null || leaderUsed) {
-            return false;
-        }
-        leaderUsed = true;
-        return true;
+        return side.useLeader();
     }
 
     public List<CardInstance> getDeck() {
